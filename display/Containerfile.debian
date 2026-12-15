@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: MPL-2.0
+FROM docker.io/library/debian:trixie-slim
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates gcc libc6-dev rustc cargo libxcb1-dev libxcb-cursor-dev libwayland-dev pkg-config libxkbcommon-dev
+WORKDIR /source
+ADD src.tar.gz .
+WORKDIR /source/xwayland-satellite-0.8.3
+RUN apt-get install -y --no-install-recommends libclang-dev libxcb-render0-dev libxcb-xfixes0-dev libxcb-util-dev
+RUN sed -i "/bind::<XdgWmBase/s/2\.\.=6/1..=6/;s/xdg_wm_base version 2 detected/xdg_wm_base version 1 or 2 detected/" src/server/mod.rs
+RUN sed -i "/output.map(|o| world.get.*OutputName/s/output.map(.*$/output.and_then(|o| world.get::<\&OutputName>(o.0).ok().map(|name| name.0.clone()))/" src/server/event.rs
+
+RUN sed -i '/let flags = HintsFlags::from_bits_truncate(value\[0\]);/i\            if value.len() < 3 { return ret; }' src/xstate/mod.rs
+RUN CARGO_PROFILE_DEV_DEBUG=0 cargo build --locked -j 4

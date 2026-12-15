@@ -1,0 +1,18 @@
+#!/bin/sh
+# SPDX-License-Identifier: MPL-2.0
+set -eu
+cp /work/decoration.rs src/server/decoration.rs
+# The first pointer event over a WSLg control may be Enter immediately followed by
+# Button, without Motion. Resolve its hit region before dispatching a click.
+sed -i '/\.insert_one(target, CurrentSurface::Decoration(parent))/{
+n
+a\                        decoration::handle_pointer_motion(state, parent, surface_x, surface_y);
+}' src/server/event.rs
+grep -q 'decoration::handle_pointer_motion(state, parent, surface_x, surface_y)' src/server/event.rs
+if [ "$1" = frame ]; then
+  sed -i 's/wl_decoration.is_none() .*window.attrs.decorations.is_none_or(.*);/wl_decoration.is_none();/' src/server/mod.rs
+  grep -A1 'let needs_satellite_decorations' src/server/mod.rs >&2
+fi
+CARGO_PROFILE_DEV_DEBUG=0 cargo build --locked --offline -j 4 >&2
+strip target/debug/xwayland-satellite
+cat target/debug/xwayland-satellite

@@ -1,0 +1,17 @@
+[Unit]
+Description=On-demand WSL camera relay for video%i
+Requires=tencent-video-devices.service
+After=tencent-video-devices.service
+StartLimitIntervalSec=60
+StartLimitBurst=4
+[Service]
+User=@LINUX_USER@
+Environment=WSL_INTEROP=/run/WSL/1_interop
+Environment="WSL_APPPODS_CAMERA_EXE=@CAMERA_EXE@"
+ExecStart=/usr/bin/python3 -I /usr/local/lib/tencent-camera/bridge.py %i
+NoNewPrivileges=yes
+LimitCORE=0
+Restart=on-failure
+RestartSec=3
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,99 @@
+# WSL-AppPods
+
+**v1.0.0.0 · 源码原型 · Windows on Arm / WSL2 / Ubuntu 26.04**
+
+让国产聊天和网盘应用只使用完成任务所需的资源，尽量少接触无关的个人信息。比如，用百度网盘下载一个文件时，它只需要自己的下载目录，不需要浏览整个 Windows 用户目录，也不需要打开麦克风和摄像头。
+
+WSL-AppPods 用无特权 Podman 容器运行应用，用 WSLg 显示独立窗口。Windows 端提供快捷启动、任务栏图标和托盘菜单。当前版本面向愿意手动配置的开发者，尚无一键安装器或图形化权限管理器。
+
+**Resource limits and file isolation for Chinese desktop apps on Windows on Arm.** Each app gets a separate profile and download directory. Media access is opt-in for the messaging apps.
+
+## 默认权限
+
+| 应用 | 运行方式 | Pod 总内存上限 | 可读写的 Windows 下载子目录 | 音频与摄像头 |
+| --- | --- | --- | --- | --- |
+| QQ | Linux ARM64 | tencent · 2 GiB | `WSL/QQ` | 默认关闭，可选 |
+| 微信 | Linux ARM64 | tencent · 2 GiB | `WSL/微信` | 默认关闭，可选 |
+| 百度网盘 | Linux ARM64 | baidu · 2 GiB | `WSL/百度网盘` | 不挂载 |
+| 夸克网盘 | Chromium 独立网页窗口 | baidu · 2 GiB | `WSL/夸克网盘` | 不挂载 |
+| 123 云盘 | Chromium 独立网页窗口 | baidu · 2 GiB | `WSL/123云盘` | 不挂载 |
+
+每个 Pod 内的应用共用 2 GiB 额度。总内存加交换空间上限同为 2 GiB。进程数上限为每个容器 512。达到内存上限时，应用可能被终止。实际限制依赖宿主 cgroup 配置。
+
+- 文件访问按应用分开。根文件系统只读，应用配置保存在各自的 Linux 目录。挂载下载目录时检查规范路径。应用可以读取、修改或删除放进自己目录的全部文件。
+- 容器以普通用户运行，移除全部 Linux capabilities，启用 `no-new-privileges`。基于本机 Podman 默认策略调整 Chromium 在用户命名空间内所需的 `chroot` 规则。见 [策略生成器](linux/profile.py)。
+- 开启音频会同时提供播放和麦克风接口。摄像头桥由客户端开始视频流触发，使用本机管道传帧。用户授权设备后，应用可自行请求使用，桥接程序无法判断是否正在通话。
+
+### 仍然开放的边界
+
+应用可以联网。项目没有过滤上传内容、遥测或局域网请求，也没有封锁 WSLg 剪贴板、限制 CPU、GPU、磁盘容量或网络带宽。应用依然能读取用户主动提供的文件和账号信息。容器共用 Linux 内核和 WSLg 图形服务，无法抵御所有恶意软件或宿主漏洞。
+
+本项目不对特定应用是否存在违规行为作判断。请按自己的需求决定是否开启可选权限。
+
+## 从源码开始
+
+建议在新的 WSL 发行版中试用。脚本面向名称为 `Ubuntu-26.04` 的 WSL2 实例、ARM64、启用 systemd 的普通用户（UID 1000）、rootless Podman、pasta 和 cgroup v2。Windows 端需要 WSLg、.NET 10 SDK 和对应的 ARM64 Desktop Runtime。
+
+### 1. 先检查源码
+
+在 Ubuntu 中安装 Git、Python 3、Make 后运行以下命令。测试使用临时目录和模拟的 Podman 命令，不会启动真实应用、摄像头或传输文件。
+
+```sh
+git clone https://github.com/AFT-Sakee01/WSL-AppPods.git
+cd WSL-AppPods
+make check
+```
+
+### 2. 准备镜像
+
+另需 Podman、curl、tar、file 和可用的 WSLg。先用 `mkdir -p linux/images/packages` 创建目录，自行从供应商取得可信的 ARM64 Debian 安装包，核实后分别放到 `linux/images/packages/qq.deb`、`wechat.deb` 和 `baidu.deb`。三者都在同一个 `packages` 目录下。
+
+```sh
+make images
+```
+
+构建使用本地 `localhost/wslgui:*` 镜像标签，会更新同名标签。标题栏构建会下载固定版本的 xwayland-satellite，校验 SHA-256 后应用补丁。安装包版本、内核或 WSLg 版本变化可能需要调整脚本。
+
+### 3. 创建两个 Pod
+
+在 Windows 用户的“下载”目录下创建 `WSL` 文件夹，然后在 Ubuntu 中运行以下命令。路径指向该文件夹，不能指向整个用户目录。示例假设使用默认的 Windows 下载路径。
+
+```sh
+win_home="$(cmd.exe /d /c 'echo %USERPROFILE%' | tr -d '\r')"
+bash linux/setup "$(wslpath -u "$win_home")/Downloads/WSL"
+~/.local/bin/wsl-pod-app qq
+```
+
+`linux/setup` 只用于首次配置。遇到同名 Pod 或原有配置时会停止。应用键为 `qq`、`wechat`、`baidu`、`quark` 和 `123pan`。可用 `podman ps -a` 和 `podman pod inspect tencent baidu` 检查状态。
+
+**可选设备**　只有首次配置前设置 `APPPODS_AUDIO=1` 才会为腾讯应用挂载 WSLg 音频套接字。摄像头还需要手动审核 [camera](camera/) 下的 systemd 模板、替换占位符并准备匹配内核的 v4l2loopback 模块及 Windows 桥接程序。确认两个虚拟节点正确后才可选择 `APPPODS_CAMERA=1`。安装脚本不会加载内核模块。
+
+### 4. 构建 Windows 端
+
+在 Windows 本地磁盘的源码副本中运行 PowerShell。构建只写入 `artifacts/`，不会替换现有安装。
+
+```powershell
+.\windows\build.ps1
+```
+
+将 `artifacts` 内的 `launch`、`tray-bin`、`camera` 三个目录复制到一个新的 `%LOCALAPPDATA%\WSL-AppPods` 目录。可自行放入有使用权的 `qq.ico`、`wechat.ico`、`baidu.ico`、`quark.ico` 和 `123pan.ico`。图标和应用安装包均不随仓库分发。
+
+```powershell
+& "$env:LOCALAPPDATA\WSL-AppPods\launch\WslApp.exe" qq
+```
+
+把同样的程序路径和应用键用于 Windows 快捷方式。启动器会尝试唤回已有窗口，托盘菜单支持打开、访问专属下载目录和确认退出。若未提供图标文件，任务栏可能继续显示 WSLg 默认图标。
+
+## 源码导航
+
+| 目录 | 内容 |
+| --- | --- |
+| [windows](windows/) | C# 启动器、托盘、窗口图标、Windows 摄像头读取器 |
+| [linux](linux/) | 镜像配方、Pod 配置、应用入口和事件监听 |
+| [display](display/) | 独立标题栏、拖动、关闭、最小化与悬停反馈补丁 |
+| [camera](camera/) | 可选的 Linux 视频流转发和服务模板 |
+| [tests](tests/) · [Docs](Docs/) | 隔离参数测试、功能和接口索引、版本记录 |
+
+## 许可与第三方内容
+
+原创代码采用 [MIT](LICENSE)。[xwayland-satellite](https://github.com/Supreeeme/xwayland-satellite/tree/v0.8.3) 及相关源文件修改适用 [MPL-2.0](display/LICENSE)。第三方应用、图标、内核模块和商标归各自权利人所有。本项目与应用供应商无隶属关系。

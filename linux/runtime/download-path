@@ -1,0 +1,15 @@
+#!/bin/bash
+# 每个容器只绑定自己的目录，绝不向容器暴露 Windows 用户目录或下载根目录。
+# 目录缺失或变成符号链接时拒绝启动，防止 Podman 将路径重定向到其它位置。
+case "$app" in
+  qq) leaf=QQ;;
+  wechat) leaf=微信;;
+  baidu) leaf=百度网盘;;
+  quark) leaf=夸克网盘;;
+  123pan) leaf=123云盘;;
+  *) exit 64;;
+esac
+root=$(<"$HOME/.local/share/wsl-pods/download-root")
+[[ "$root" == /mnt/?/*/Downloads/WSL ]] || exit 72
+downloads="$root/$leaf"
+[[ -d "$downloads" && "$(realpath -e -- "$downloads")" = "$downloads" && -w "$downloads" ]] || exit 72

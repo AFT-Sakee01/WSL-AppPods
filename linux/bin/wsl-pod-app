@@ -1,0 +1,33 @@
+#!/bin/bash
+set -eu
+umask 077
+case "${1:-}" in qq|wechat|baidu|quark|123pan) app=$1;; *) exit 64;; esac
+name=gui-$app
+source "$HOME/.local/share/wsl-pods/download-path"
+# 冷启动等待当前用户的 systemd 与 WSLg，绝不回退到宿主 X11。
+for i in {1..100}; do
+  if [ -S /mnt/wslg/runtime-dir/wayland-0 ] && [ -S "/run/user/$UID/bus" ]; then break; fi
+  sleep .15
+done
+# Only wait for camera services if the user opted in at creation time.
+if [[ $app == qq || $app == wechat ]] && [[ -f "$HOME/.local/share/wsl-pods/enable-camera" ]];then
+  idx=0
+  [[ $app == qq ]] || idx=1
+  for i in {1..80}; do
+    systemctl is-active -q "tencent-camera@$idx.service" && break
+    sleep .15
+  done
+  systemctl is-active -q "tencent-camera@$idx.service" || exit 78
+fi
+export XDG_RUNTIME_DIR=/run/user/$UID
+export DBUS_SESSION_BUS_ADDRESS=unix:path=$XDG_RUNTIME_DIR/bus
+exec 9>"$XDG_RUNTIME_DIR/wsl-pod-$app.lock"
+flock -w 15 9
+if [ "$(podman inspect --format '{{.State.Running}}' "$name")" = true ]; then
+  # 由应用自身处理再次打开和托盘唤回，不终止已有传输。
+  exec podman exec -d "$name" bash /usr/local/bin/desk-entry "$app" reopen
+fi
+podman start "$name" >/dev/null
+flock -u 9
+# 让 WSL 在窗口存续期间保持活动，即使用户关闭了全部终端。
+exec podman wait "$name" >/dev/null

@@ -1,0 +1,10 @@
+FROM localhost/wslgui:base
+ARG APP
+ARG BRIDGE
+RUN apt-get update && apt-get install -y --no-install-recommends xwayland x11-xserver-utils x11-utils
+RUN --mount=type=bind,source=packages,target=/packages,ro \
+    test "$(dpkg-deb -f "/packages/$APP.deb" Architecture)" = arm64 && \
+    dpkg-deb -x "/packages/$APP.deb" / && \
+    if [ "$APP" = wechat ]; then ln -s /opt/wechat/wechat /usr/bin/wechat; fi
+COPY ${BRIDGE} /usr/local/bin/xwayland-satellite
+USER desktop

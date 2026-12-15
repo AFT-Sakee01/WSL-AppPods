@@ -1,0 +1,9 @@
+[Unit]
+Description=Private QQ and WeChat V4L2 loopbacks
+After=systemd-udevd.service local-fs.target
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/tencent-camera/devices
+RemainAfterExit=yes
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,22 @@
+#!/bin/sh
+set -eu
+# WSL 内核由所有发行版共用。只加载匹配当前版本的模块，绝不覆盖已有摄像头。
+if [ ! -d /sys/module/v4l2loopback ]; then
+  [ ! -e /dev/video0 ] && [ ! -e /dev/video1 ] || exit 1
+  modprobe videodev
+  insmod "/usr/local/lib/tencent-camera/$(uname -r)/v4l2loopback.ko" devices=2 video_nr=0,1 card_label=QQ-Camera,WeChat-Camera exclusive_caps=1,1 max_buffers=4
+fi
+udevadm settle --timeout=5 || true
+for n in 0 1; do
+  case "$n" in 0) label=QQ-Camera;; 1) label=WeChat-Camera;; esac
+  node=/sys/class/video4linux/video$n
+  test "$(cat "$node/name")" = "$label"
+  dev=/dev/video$n
+  if [ ! -e "$dev" ]; then
+    pair=$(cat "$node/dev")
+    mknod -m 600 "$dev" c "${pair%:*}" "${pair#*:}"
+  fi
+  test -c "$dev" && test ! -L "$dev" || exit 1
+  chmod 600 "$dev"
+  chown -- @LINUX_USER@ "$dev"
+done

@@ -1,0 +1,33 @@
+#!/bin/bash
+set -eu
+umask 077
+cd "$HOME"
+if [ -z "${2:-}" ]; then
+  mkdir -m 700 "$XDG_RUNTIME_DIR"
+  ln -s /run/wsl-wayland "$XDG_RUNTIME_DIR/wayland-0"
+  mkdir -p .config
+  test -e .config/user-dirs.dirs || echo 'XDG_DOWNLOAD_DIR="$HOME/Downloads"' > .config/user-dirs.dirs
+  exec dbus-run-session -- bash /usr/local/bin/desk-entry "$1" reopen-first
+fi
+case "$1" in
+  qq) exec /opt/QQ/qq --ozone-platform=wayland --enable-wayland-ime --disable-gpu ;;
+  wechat) exec /opt/wechat/wechat ;;
+  quark) exec chromium --ozone-platform=wayland --enable-wayland-ime --disable-gpu --no-first-run --no-default-browser-check --disable-session-crashed-bubble --app=https://pan.quark.cn/list ;;
+  baidu)
+    # Electron 11 需要 X11。专用服务只在当前容器内运行，禁止挂载宿主 X11。
+    unset QT_QPA_PLATFORM
+    export DISPLAY=:7 GDK_BACKEND=x11
+    if [ "$2" = reopen-first ]; then
+      mkdir -p /tmp/.X11-unix
+      xwayland-satellite :7 &
+      pid=$!
+      for i in {1..100}; do
+        if xdpyinfo >/dev/null 2>&1; then break; fi
+        kill -0 "$pid" || exit 2
+        sleep .1
+      done
+      xdpyinfo >/dev/null
+    fi
+    exec /opt/baidunetdisk/baidunetdisk --disable-gpu --in-process-gpu ;;
+  *) exit 64 ;;
+esac

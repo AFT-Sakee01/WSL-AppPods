@@ -1,0 +1,27 @@
+#!/bin/bash
+set -eu
+umask 077
+cd "$HOME"
+test "$1" = qq
+if [ -z "${2:-}" ]; then
+  mkdir -m 700 "$XDG_RUNTIME_DIR"
+  ln -s /run/wsl-wayland "$XDG_RUNTIME_DIR/wayland-0"
+  mkdir -p .config
+  test -e .config/user-dirs.dirs || echo 'XDG_DOWNLOAD_DIR="$HOME/Downloads"' > .config/user-dirs.dirs
+  exec dbus-run-session -- bash /usr/local/bin/desk-entry qq first
+fi
+# Keep QQ's X11 and window controls private. Only the bridge connects to WSLg.
+export DISPLAY=:8 GDK_BACKEND=x11 QT_QPA_PLATFORM=xcb
+if [ "$2" = first ]; then
+  mkdir -p /tmp/.X11-unix
+  xwayland-satellite :8 &
+  pid=$!
+  for i in {1..100}; do
+    if xdpyinfo >/dev/null 2>&1; then break; fi
+    kill -0 "$pid" || exit 2
+    sleep .1
+  done
+  xdpyinfo >/dev/null
+fi
+unset WAYLAND_DISPLAY
+exec /opt/QQ/qq --ozone-platform=x11 --disable-gpu

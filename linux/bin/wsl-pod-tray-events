@@ -1,0 +1,12 @@
+#!/bin/bash
+set -eu
+# 先记录时间再取快照，避免查询期间漏掉启动或退出。重复事件由托盘按应用去重。
+export XDG_RUNTIME_DIR=/run/user/$UID
+export DBUS_SESSION_BUS_ADDRESS=unix:path=$XDG_RUNTIME_DIR/bus
+for n in {1..100};do test -S "$XDG_RUNTIME_DIR/bus" && break; sleep .1; done
+stamp=$(date +%s)
+names=$(podman ps --filter status=running --format '{{.Names}}')
+for name in $names;do
+  case "$name" in gui-qq|gui-wechat|gui-baidu|gui-quark|gui-123pan) echo "start $name";; esac
+done
+exec podman events --since "$stamp" --filter type=container --format '{{.Status}} {{.Name}}'

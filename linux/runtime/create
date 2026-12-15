@@ -1,0 +1,49 @@
+#!/bin/bash
+set -eu
+umask 077
+base=$HOME/.local/share/wsl-pods
+for app in "$@"; do
+  img=$app
+  entry=entry
+  media=()
+  case "$app" in
+    qq|wechat)
+      # 只给腾讯容器暴露一个独立视频节点和 WSLg 音频套接字，避免挂载整个 /dev 或 /mnt/wslg。
+      pod=tencent
+      # Each private display supplies its own independently repainted caption controls.
+      if [ "$app" = qq ]; then
+        video=/dev/video0; img=qq-hover; entry=entry-qq
+      else
+        video=/dev/video1; img=wechat-hover; entry=entry-wechat
+      fi
+      # Camera and audio are separate opt-ins. Verify the assigned loopback
+      # labels before allowing access, never forward an arbitrary physical device.
+      if [[ -f "$base/enable-camera" ]];then
+        label=QQ-Camera
+        [[ $app == qq ]] || label=WeChat-Camera
+        [[ -c $video && $(cat "/sys/class/video4linux/${video##*/}/name") == "$label" ]] || exit 78
+        media+=(--device="$video:$video:rw")
+      fi
+      if [[ -f "$base/enable-audio" ]];then
+        media+=(-v /mnt/wslg/PulseServer:/run/wsl-pulse:ro)
+      fi
+      ;;
+    baidu) pod=baidu; img=baidu-hover;;
+    quark) pod=baidu;;
+    123pan) pod=baidu; entry=entry-123pan;;
+    *) exit 64;;
+  esac
+  source "$base/download-path"
+  mkdir -p "$base/profiles/$app/Downloads"
+  # 独立的只读根文件系统、程序数据、下载目录与网络。仅共享 Pod 的 UTS、用户命名空间和内存额度。
+  podman create "${media[@]}" --name "gui-$app" --pod "$pod" --user 1000:1000 --network=pasta --cap-drop=ALL \
+    --security-opt=no-new-privileges --security-opt="seccomp=$base/seccomp.json" \
+    --read-only --shm-size=256m --pids-limit 512 --log-driver=none --ulimit core=0:0 \
+    -v "$base/$entry:/usr/local/bin/desk-entry:ro" \
+    -v "$base/profiles/$app:/home/desktop:rw,nosuid,nodev" \
+    -v "$downloads:/home/desktop/Downloads:rw,nosuid,nodev,noexec" \
+    -v /mnt/wslg/runtime-dir/wayland-0:/run/wsl-wayland:ro \
+    -e TZ=Asia/Tokyo -e XDG_RUNTIME_DIR=/tmp/desk -e WAYLAND_DISPLAY=wayland-0 \
+    -e QT_QPA_PLATFORM=wayland -e GDK_BACKEND=wayland \
+    "localhost/wslgui:$img" /usr/bin/tini -- bash /usr/local/bin/desk-entry "$app"
+done

@@ -1,0 +1,29 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+[[ $(uname -m) == aarch64 && $UID != 0 ]] || { echo "Use rootless Podman on ARM64" >&2; exit 1; }
+for app in qq wechat baidu; do
+  test -f "linux/images/packages/$app.deb" || { echo "Missing $app.deb" >&2; exit 1; }
+done
+(
+  cd display
+  bash prepare
+  podman build --layers -f Containerfile.debian -t localhost/wslgui:title-deb .
+  bash build
+  install -m755 sat-normal sat-frame ../linux/images/
+)
+cd linux/images
+podman build -f Containerfile.base -t localhost/wslgui:base .
+podman build --pull=never -f Containerfile.web -t localhost/wslgui:quark .
+podman tag localhost/wslgui:quark localhost/wslgui:123pan
+for app in baidu qq wechat; do
+  output="$app-native"
+  bridge=sat-frame
+  if [[ $app == baidu ]]; then output=baidu-hover; bridge=sat-normal; fi
+  podman build --pull=never -f Containerfile.native --build-arg APP="$app" \
+    --build-arg BRIDGE="$bridge" -t "localhost/wslgui:$output" .
+  if [[ $app != baidu ]]; then
+    podman build --pull=never -f Containerfile.media --build-arg APP="$output" \
+      -t "localhost/wslgui:$app-hover" .
+  fi
+done

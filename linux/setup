@@ -1,0 +1,30 @@
+#!/bin/bash
+# Provision a fresh environment only. Never replace a running user's containers.
+set -euo pipefail
+umask 077
+cd "$(dirname "$0")"
+base="$HOME/.local/share/wsl-pods"
+downloads=${1:?Expected an absolute path ending in /Downloads/WSL}
+[[ $UID == 1000 && $(uname -m) == aarch64 ]] || { echo "Requires ARM64 and UID 1000" >&2; exit 1; }
+[[ "$downloads" == /mnt/?/*/Downloads/WSL && "$downloads" != *:* && "$downloads" != *$'\n'* ]]
+[[ $(realpath -e -- "$downloads") == "$downloads" && -w "$downloads" ]]
+[[ ! -e $base && ! -e $HOME/.local/bin/wsl-pod-app && ! -e $HOME/.local/bin/wsl-pod-tray-events ]]
+for name in tencent baidu; do
+  if podman pod exists "$name"; then echo "Pod already exists: $name" >&2; exit 1;fi
+done
+for image in qq-hover wechat-hover baidu-hover quark 123pan;do
+  podman image exists "localhost/wslgui:$image" || { echo "Missing image: $image" >&2; exit 1; }
+done
+mkdir -p "$HOME/.local/bin" "$HOME/.local/share"
+mkdir -m700 "$base"
+install -m700 bin/wsl-pod-* "$HOME/.local/bin/"
+install -m700 runtime/* "$base/"
+printf '%s\n' "$downloads" > "$base/download-root"
+python3 profile.py /usr/share/containers/seccomp.json > "$base/seccomp.json"
+for leaf in QQ 微信 百度网盘 夸克网盘 123云盘; do mkdir -p -- "$downloads/$leaf"; done
+if [[ ${APPPODS_AUDIO:-0} == 1 ]]; then touch "$base/enable-audio"; fi
+if [[ ${APPPODS_CAMERA:-0} == 1 ]]; then touch "$base/enable-camera"; fi
+for name in tencent baidu; do
+  podman pod create --name "$name" --share=uts --userns keep-id --memory 2g --memory-swap 2g
+done
+"$base/create" qq wechat baidu quark 123pan

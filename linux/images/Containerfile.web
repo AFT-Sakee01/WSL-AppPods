@@ -1,0 +1,3 @@
+FROM localhost/wslgui:base
+RUN apt-get update && apt-get install --no-install-recommends -y chromium chromium-l10n
+USER desktop

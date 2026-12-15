@@ -1,0 +1,12 @@
+#!/bin/bash
+# Only fetch the pinned upstream source. Keep both the archive and generated
+# Rust files out of the repository. Do not unpack arbitrary input into a build.
+set -euo pipefail
+cd "$(dirname "$0")"
+if [[ ! -f src.tar.gz ]]; then
+  curl -fsSL --proto '=https' --proto-redir '=https' --retry 2 \
+    https://codeload.github.com/Supreeeme/xwayland-satellite/tar.gz/refs/tags/v0.8.3 -o src.tar.gz
+fi
+echo '8b32873d7d740143ce9efa3cfb43c17d0176b89d2e8ffaa497db709f154fc478  src.tar.gz' | sha256sum -c -
+tar xOf src.tar.gz xwayland-satellite-0.8.3/src/server/decoration.rs > original.rs
+python3 patch-title.py
