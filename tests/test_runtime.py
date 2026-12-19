@@ -55,7 +55,7 @@ class RuntimeTests(unittest.TestCase):
 
     def test_baidu_variants(self):
         arm, web, native = self.create("baidu","baidu-web","baidu-native")
-        for args, profile, tag in ((arm,"baidu-arm64","baidu-window"),(web,"baidu-web","baidu-web"),(native,"baidu","baidu-hover")):
+        for args, profile, tag in ((arm,"baidu-arm64","baidu-single"),(web,"baidu-web","baidu-web"),(native,"baidu","baidu-hover")):
             self.assertEqual(args[args.index("--pod")+1], "baidu")
             self.assertIn("localhost/wslgui:"+tag,args)
             self.assertIn(f"{self.base}/profiles/{profile}:/home/desktop:rw,nosuid,nodev",args)
@@ -67,11 +67,13 @@ class RuntimeTests(unittest.TestCase):
         setup = (ROOT / "linux/setup").read_text()
         self.assertIn("--memory 2g --memory-swap 2g", setup)
         self.assertNotIn("4g", setup)
-        self.assertIn("baidu-window", setup)
+        self.assertIn("baidu-single", setup)
         entry = (ROOT / "linux/runtime/entry-baidu-arm64").read_text()
-        self.assertIn("Xwayland :17417 ", entry)
-        self.assertIn("-nolisten tcp", entry)
-        self.assertIn("openbox --sm-disable", entry)
+        self.assertIn("xwayland-satellite :7 ", entry)
+        self.assertNotIn("openbox", entry)
+        self.assertNotIn("-geometry", entry)
+        build = (ROOT / "linux/build-images").read_text()
+        self.assertIn("BRIDGE=sat-baidu -t localhost/wslgui:baidu-single", build)
         self.assertIn("exec /opt/baidunetdisk/baidunetdisk ", entry)
         self.assertNotIn("box64", entry.lower())
         self.assertNotIn("--no-sandbox", entry)

@@ -29,7 +29,7 @@ for app in "$@"; do
         media+=(-v /mnt/wslg/PulseServer:/run/wsl-pulse:ro)
       fi
       ;;
-    baidu) pod=baidu; img=baidu-window; profile=baidu-arm64; entry=entry-baidu-arm64;;
+    baidu) pod=baidu; img=baidu-single; profile=baidu-arm64; entry=entry-baidu-arm64;;
     baidu-web) pod=baidu; entry=entry-baidu;;
     baidu-native) pod=baidu; img=baidu-hover; profile=baidu;;
     quark) pod=netdisk;;

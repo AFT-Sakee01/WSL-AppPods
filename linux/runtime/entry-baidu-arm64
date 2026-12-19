@@ -12,10 +12,10 @@ if [ -z "${2:-}" ]; then
 fi
 # 专用服务只在当前容器内运行，禁止挂载宿主 X11。
 unset QT_QPA_PLATFORM
-export DISPLAY=:17417 GDK_BACKEND=x11
+export DISPLAY=:7 GDK_BACKEND=x11
 if [ "$2" = reopen-first ]; then
   mkdir -p /tmp/.X11-unix
-  Xwayland :17417 -geometry 1160x760 -decorate -shm -nolisten tcp -noreset &
+  xwayland-satellite :7 &
   pid=$!
   for i in {1..100}; do
     if xdpyinfo >/dev/null 2>&1; then break; fi
@@ -23,7 +23,5 @@ if [ "$2" = reopen-first ]; then
     sleep .1
   done
   xdpyinfo >/dev/null
-  openbox --sm-disable &
-  sleep .3
 fi
-exec /opt/baidunetdisk/baidunetdisk --disable-gpu --in-process-gpu --force-device-scale-factor=1
+exec /opt/baidunetdisk/baidunetdisk --disable-gpu --in-process-gpu

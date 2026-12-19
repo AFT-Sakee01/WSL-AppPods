@@ -12,7 +12,7 @@ downloads=${1:?Expected an absolute path ending in /Downloads/WSL}
 for name in tencent baidu netdisk; do
   if podman pod exists "$name"; then echo "Pod already exists: $name" >&2; exit 1;fi
 done
-for image in qq-hover wechat-hover baidu-hover baidu-window baidu-web quark 123pan;do
+for image in qq-hover wechat-hover baidu-hover baidu-single baidu-web quark 123pan;do
   podman image exists "localhost/wslgui:$image" || { echo "Missing image: $image" >&2; exit 1; }
 done
 mkdir -p "$HOME/.local/bin" "$HOME/.local/share"

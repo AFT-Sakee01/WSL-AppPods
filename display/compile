@@ -13,6 +13,12 @@ if [ "$1" = frame ]; then
   sed -i 's/wl_decoration.is_none() .*window.attrs.decorations.is_none_or(.*);/wl_decoration.is_none();/' src/server/mod.rs
   grep -A1 'let needs_satellite_decorations' src/server/mod.rs >&2
 fi
+if [ "$1" = baidu ]; then
+  # Expose transient toplevels independently to WSLg. X11 still knows their parent.
+  grep -Fq 'toplevel.set_parent(Some(&parent_toplevel.toplevel));' src/server/mod.rs
+  sed -i '/if let Some(parent) = window.attrs.transient_for {/,/^        }$/d' src/server/mod.rs
+  ! grep -Fq 'toplevel.set_parent(' src/server/mod.rs || exit 1
+fi
 CARGO_PROFILE_DEV_DEBUG=0 cargo build --locked --offline -j 4 >&2
 strip target/debug/xwayland-satellite
 cat target/debug/xwayland-satellite
