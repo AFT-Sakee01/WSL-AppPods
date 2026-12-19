@@ -4,7 +4,7 @@
 case "$app" in
   qq) leaf=QQ;;
   wechat) leaf=微信;;
-  baidu) leaf=百度网盘;;
+  baidu|baidu-web|baidu-native) leaf=百度网盘;;
   quark) leaf=夸克网盘;;
   123pan) leaf=123云盘;;
   *) exit 64;;

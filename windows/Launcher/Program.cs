@@ -30,7 +30,7 @@ internal static class Launcher {
             var ok=app switch{
                 "qq"=>name.StartsWith("QQ ",StringComparison.Ordinal),
                 "wechat"=>name.StartsWith("微信 ")||name.StartsWith("WeChat "),
-                "baidu"=>name.StartsWith("百度网盘"),
+                "baidu"=>name.StartsWith("百度网盘")||name=="Xwayland on :17417 (Ubuntu-26.04)",
                 "123pan"=>name.Contains("123云盘")||name.Contains("123网盘")||name.Contains("yun.123pan.cn"),
                 "quark"=>name.Contains("夸克网盘")||name.Contains("pan.quark.cn"),
                 _=>false};

@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 [[ $(uname -m) == aarch64 && $UID != 0 ]] || { echo "Use rootless Podman on ARM64" >&2; exit 1; }
-for app in qq wechat baidu; do
+for app in qq wechat baidu baidu-arm64; do
   test -f "linux/images/packages/$app.deb" || { echo "Missing $app.deb" >&2; exit 1; }
 done
 (
@@ -16,6 +16,10 @@ cd linux/images
 podman build -f Containerfile.base -t localhost/wslgui:base .
 podman build --pull=never -f Containerfile.web -t localhost/wslgui:quark .
 podman tag localhost/wslgui:quark localhost/wslgui:123pan
+podman tag localhost/wslgui:quark localhost/wslgui:baidu-web
+podman build --pull=never -f Containerfile.native --build-arg APP=baidu-arm64 \
+  --build-arg BRIDGE=sat-normal -t localhost/wslgui:baidu-arm64 .
+podman build --pull=never -f Containerfile.baidu-window -t localhost/wslgui:baidu-window .
 curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 \
   https://codeload.github.com/ptitSeb/box64/tar.gz/refs/tags/v0.4.4 -o box.tar.gz
 echo '99c6de4f509e46ab1de15df740d0e0ea338a7790efa3f67510dfbb975cc24029  box.tar.gz' | sha256sum -c -

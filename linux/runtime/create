@@ -4,6 +4,7 @@ umask 077
 base=$HOME/.local/share/wsl-pods
 for app in "$@"; do
   img=$app
+  profile=$app
   entry=entry
   media=()
   case "$app" in
@@ -28,19 +29,21 @@ for app in "$@"; do
         media+=(-v /mnt/wslg/PulseServer:/run/wsl-pulse:ro)
       fi
       ;;
-    baidu) pod=baidu; img=baidu-hover;;
+    baidu) pod=baidu; img=baidu-window; profile=baidu-arm64; entry=entry-baidu-arm64;;
+    baidu-web) pod=baidu; entry=entry-baidu;;
+    baidu-native) pod=baidu; img=baidu-hover; profile=baidu;;
     quark) pod=netdisk;;
     123pan) pod=netdisk; entry=entry-123pan;;
     *) exit 64;;
   esac
   source "$base/download-path"
-  mkdir -p "$base/profiles/$app/Downloads"
+  mkdir -p "$base/profiles/$profile/Downloads"
   # 独立的只读根文件系统、程序数据、下载目录与网络。仅共享 Pod 的 UTS、用户命名空间和内存额度。
   podman create "${media[@]}" --name "gui-$app" --pod "$pod" --user 1000:1000 --network=pasta --cap-drop=ALL \
     --security-opt=no-new-privileges --security-opt="seccomp=$base/seccomp.json" \
     --read-only --shm-size=256m --pids-limit 512 --log-driver=none --ulimit core=0:0 \
     -v "$base/$entry:/usr/local/bin/desk-entry:ro" \
-    -v "$base/profiles/$app:/home/desktop:rw,nosuid,nodev" \
+    -v "$base/profiles/$profile:/home/desktop:rw,nosuid,nodev" \
     -v "$downloads:/home/desktop/Downloads:rw,nosuid,nodev,noexec" \
     -v /mnt/wslg/runtime-dir/wayland-0:/run/wsl-wayland:ro \
     -e TZ=Asia/Tokyo -e XDG_RUNTIME_DIR=/tmp/desk -e WAYLAND_DISPLAY=wayland-0 \

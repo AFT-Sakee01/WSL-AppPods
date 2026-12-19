@@ -1,7 +1,7 @@
 #!/bin/bash
 set -eu
 umask 077
-case "${1:-}" in qq|wechat|baidu|quark|123pan) app=$1;; *) exit 64;; esac
+case "${1:-}" in qq|wechat|baidu|baidu-web|baidu-native|quark|123pan) app=$1;; *) exit 64;; esac
 name=gui-$app
 source "$HOME/.local/share/wsl-pods/download-path"
 # 冷启动等待当前用户的 systemd 与 WSLg，绝不回退到宿主 X11。
@@ -21,8 +21,20 @@ if [[ $app == qq || $app == wechat ]] && [[ -f "$HOME/.local/share/wsl-pods/enab
 fi
 export XDG_RUNTIME_DIR=/run/user/$UID
 export DBUS_SESSION_BUS_ADDRESS=unix:path=$XDG_RUNTIME_DIR/bus
-exec 9>"$XDG_RUNTIME_DIR/wsl-pod-$app.lock"
+lock=$app
+case "$app" in baidu|baidu-web|baidu-native) lock=baidu;; esac
+exec 9>"$XDG_RUNTIME_DIR/wsl-pod-$lock.lock"
 flock -w 15 9
+if [[ $lock == baidu ]]; then
+  for other in gui-baidu gui-baidu-web gui-baidu-native; do
+    [[ $other != "$name" ]] || continue
+    running=$(podman inspect --format '{{.State.Running}}' "$other")
+    if [[ $running == true ]]; then
+      echo "请先退出正在运行的百度网盘版本，各版本共用 2 GiB 内存。" >&2
+      exit 75
+    fi
+  done
+fi
 if [ "$(podman inspect --format '{{.State.Running}}' "$name")" = true ]; then
   # 由应用自身处理再次打开和托盘唤回，不终止已有传输。
   exec podman exec -d "$name" bash /usr/local/bin/desk-entry "$app" reopen

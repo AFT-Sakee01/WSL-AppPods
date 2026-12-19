@@ -1,0 +1,4 @@
+FROM localhost/wslgui:baidu-arm64
+USER root
+RUN apt-get -o Acquire::Retries=3 update && apt-get install -y --no-install-recommends openbox libdecor-0-plugin-1-cairo x11-apps
+USER desktop

@@ -158,6 +158,7 @@ sealed class Tray : Form {
         using var tray=new Tray {ShowInTaskbar=false,FormBorderStyle=FormBorderStyle.None};
         _=tray.Handle;
         if(args.Contains("--test")){
+            if(WindowIcons.Identify("Xwayland on :17417 (Ubuntu-26.04)")!=2 || WindowIcons.Identify("Xwayland on :7 (Ubuntu-26.04)")!=-1)return 63;
             foreach(var k in Keys)tray.Line("start gui-"+k);
             tray.Line("exec_died gui-baidu");
             tray.Line("start gui-qq");

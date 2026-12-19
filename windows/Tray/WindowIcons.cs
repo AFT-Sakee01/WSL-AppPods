@@ -64,7 +64,7 @@ sealed class WindowIcons : IDisposable {
         var title=text[..^Suffix.Length];
         if(title=="QQ"||title.StartsWith("QQ ",StringComparison.Ordinal))return 0;
         if(title is "微信" or "WeChat" || title.StartsWith("微信 ") || title.StartsWith("WeChat "))return 1;
-        if(title.StartsWith("百度网盘",StringComparison.Ordinal)||title=="baidunetdisk")return 2;
+        if(title.StartsWith("百度网盘",StringComparison.Ordinal)||title=="baidunetdisk"||title=="Xwayland on :17417")return 2;
         if(title.Contains("夸克网盘")||title.Contains("pan.quark.cn",StringComparison.OrdinalIgnoreCase))return 3;
         if(title.Contains("123云盘")||title.Contains("123网盘")||title.Contains("yun.123pan.cn",StringComparison.OrdinalIgnoreCase))return 4;
         return -1;

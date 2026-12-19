@@ -53,6 +53,29 @@ class RuntimeTests(unittest.TestCase):
             mounts = [a for a in args if "/mnt/c/" in a]
             self.assertEqual(mounts, [f"{self.home}{self.down}/{leaf}:/home/desktop/Downloads:rw,nosuid,nodev,noexec"])
 
+    def test_baidu_variants(self):
+        arm, web, native = self.create("baidu","baidu-web","baidu-native")
+        for args, profile, tag in ((arm,"baidu-arm64","baidu-window"),(web,"baidu-web","baidu-web"),(native,"baidu","baidu-hover")):
+            self.assertEqual(args[args.index("--pod")+1], "baidu")
+            self.assertIn("localhost/wslgui:"+tag,args)
+            self.assertIn(f"{self.base}/profiles/{profile}:/home/desktop:rw,nosuid,nodev",args)
+            self.assertIn(f"{self.home}{self.down}/百度网盘:/home/desktop/Downloads:rw,nosuid,nodev,noexec",args)
+            self.assertIn("--read-only",args)
+            self.assertFalse(any("--device" in a or "PulseServer" in a for a in args))
+
+    def test_baidu_limits_and_native_entry(self):
+        setup = (ROOT / "linux/setup").read_text()
+        self.assertIn("--memory 2g --memory-swap 2g", setup)
+        self.assertNotIn("4g", setup)
+        self.assertIn("baidu-window", setup)
+        entry = (ROOT / "linux/runtime/entry-baidu-arm64").read_text()
+        self.assertIn("Xwayland :17417 ", entry)
+        self.assertIn("-nolisten tcp", entry)
+        self.assertIn("openbox --sm-disable", entry)
+        self.assertIn("exec /opt/baidunetdisk/baidunetdisk ", entry)
+        self.assertNotIn("box64", entry.lower())
+        self.assertNotIn("--no-sandbox", entry)
+
     def test_opt_in(self):
         (self.base / "enable-audio").touch()
         for app, args in zip(APPS, self.create(*APPS)):
