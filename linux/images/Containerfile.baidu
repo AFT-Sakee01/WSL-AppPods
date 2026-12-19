@@ -1,0 +1,20 @@
+FROM localhost/wslgui:baidu-base
+RUN --mount=type=bind,source=packages,target=/packages,ro \
+  test "$(dpkg-deb -f /packages/baidu.deb Architecture)" = amd64 && \
+  test "$(dpkg-deb -f /packages/baidu.deb Package)" = baidunetdisk && \
+  dpkg-deb -x /packages/baidu.deb /
+COPY --from=localhost/wslgui:box64-build /src/box64-0.4.4/build/box64 /usr/local/bin/box64
+COPY --from=localhost/wslgui:box64-build /src/box64-0.4.4/x64lib/ /usr/local/lib/box64/
+ENV BOX64_LD_LIBRARY_PATH=/opt/baidunetdisk:/usr/local/lib/box64 BOX64_DYNAREC_STRONGMEM=1 BOX64_MALLOC_HACK=2
+RUN dpkg --add-architecture amd64 && apt-get -o Acquire::Retries=3 update && \
+    apt-get install -y --no-install-recommends libgtk2.0-0t64 libpci3 && \
+    mkdir -p /tmp/amd && cd /tmp/amd && \
+    apt-get download libgtkmm-2.4-1t64:amd64 libatkmm-1.6-1v5:amd64 libglibmm-2.4-1t64:amd64 libpangomm-1.4-1v5:amd64 libcairomm-1.0-1v5:amd64 libsigc++-2.0-0v5:amd64 && \
+    for pkg in *.deb; do dpkg-deb -x "$pkg" /; done && rm -f /tmp/amd/*.deb
+ENV BOX64_LD_LIBRARY_PATH=/opt/baidunetdisk:/usr/local/lib/box64:/usr/lib/x86_64-linux-gnu
+RUN mkdir -p /opt/amd64 /tmp/libs/partial && \
+    apt-get -o Dir::Cache::archives=/tmp/libs -o Acquire::Retries=3 --download-only install -y --no-install-recommends \
+        libgtk-3-0t64:amd64 libgtkmm-2.4-1t64:amd64 libnss3:amd64 libxss1:amd64 libasound2t64:amd64 libgbm1:amd64 libxtst6:amd64 libnotify4:amd64 libsecret-1-0:amd64 libdrm2:amd64 libxkbcommon0:amd64 && \
+    for pkg in /tmp/libs/*_amd64.deb; do dpkg-deb -x "$pkg" /opt/amd64; done && rm -f /tmp/libs/*.deb
+ENV BOX64_LD_LIBRARY_PATH=/opt/baidunetdisk:/opt/amd64/usr/lib/x86_64-linux-gnu:/usr/lib/x86_64-linux-gnu:/usr/local/lib/box64 BOX64_PREFER_EMULATED=1 BOX64_NOGTK=1
+USER desktop

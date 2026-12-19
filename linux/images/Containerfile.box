@@ -1,0 +1,5 @@
+FROM docker.io/library/debian:trixie-slim
+RUN apt-get -o Acquire::Retries=3 update && apt-get install -y --no-install-recommends build-essential cmake python3 libglib2.0-dev
+ADD box.tar.gz /src/
+WORKDIR /src/box64-0.4.4
+RUN cmake -S . -B build -DARM_DYNAREC=ON -DCMAKE_BUILD_TYPE=Release -DBOX32=OFF && cmake --build build -j10 && strip build/box64

@@ -46,7 +46,7 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(len(calls), 5)
         for (app, leaf), args in zip(APPS.items(), calls):
             self.assertEqual(args[args.index("--name")+1], "gui-" + app)
-            self.assertEqual(args[args.index("--pod")+1], "tencent" if app in ("qq","wechat") else "baidu")
+            self.assertEqual(args[args.index("--pod")+1], "tencent" if app in ("qq","wechat") else ("baidu" if app == "baidu" else "netdisk"))
             for flag in ("--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--network=pasta"):
                 self.assertIn(flag, args)
             self.assertFalse(any("PulseServer" in a or "--device" in a or "--privileged" in a for a in args))

@@ -29,8 +29,8 @@ for app in "$@"; do
       fi
       ;;
     baidu) pod=baidu; img=baidu-hover;;
-    quark) pod=baidu;;
-    123pan) pod=baidu; entry=entry-123pan;;
+    quark) pod=netdisk;;
+    123pan) pod=netdisk; entry=entry-123pan;;
     *) exit 64;;
   esac
   source "$base/download-path"

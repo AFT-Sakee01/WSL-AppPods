@@ -1,0 +1,3 @@
+FROM localhost/wslgui:base
+RUN apt-get update && apt-get install -y --no-install-recommends xwayland x11-xserver-utils x11-utils
+COPY sat-normal /usr/local/bin/xwayland-satellite

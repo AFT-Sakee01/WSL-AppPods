@@ -14,11 +14,11 @@ WSL-AppPods 用无特权 Podman 容器运行应用，用 WSLg 显示独立窗口
 | --- | --- | --- | --- | --- |
 | QQ | Linux ARM64 | tencent · 2 GiB | `WSL/QQ` | 默认关闭，可选 |
 | 微信 | Linux ARM64 | tencent · 2 GiB | `WSL/微信` | 默认关闭，可选 |
-| 百度网盘 | Linux ARM64 | baidu · 2 GiB | `WSL/百度网盘` | 不挂载 |
-| 夸克网盘 | Chromium 独立网页窗口 | baidu · 2 GiB | `WSL/夸克网盘` | 不挂载 |
-| 123 云盘 | Chromium 独立网页窗口 | baidu · 2 GiB | `WSL/123云盘` | 不挂载 |
+| 百度网盘 | Linux x86-64 (Box64) | baidu · 4 GiB | `WSL/百度网盘` | 不挂载 |
+| 夸克网盘 | Chromium 独立网页窗口 | netdisk · 2 GiB | `WSL/夸克网盘` | 不挂载 |
+| 123 云盘 | Chromium 独立网页窗口 | netdisk · 2 GiB | `WSL/123云盘` | 不挂载 |
 
-每个 Pod 内的应用共用 2 GiB 额度。总内存加交换空间上限同为 2 GiB。进程数上限为每个容器 512。达到内存上限时，应用可能被终止。实际限制依赖宿主 cgroup 配置。
+腾讯和网页网盘两个 Pod 各用 2 GiB。百度网盘通过 Box64 转译，单独使用 4 GiB。每个 Pod 的内存加交换空间上限与其内存上限相同。进程数上限为每个容器 512。达到内存上限时，应用可能被终止。实际限制依赖宿主 cgroup 配置。
 
 - 文件访问按应用分开。根文件系统只读，应用配置保存在各自的 Linux 目录。挂载下载目录时检查规范路径。应用可以读取、修改或删除放进自己目录的全部文件。
 - 容器以普通用户运行，移除全部 Linux capabilities，启用 `no-new-privileges`。基于本机 Podman 默认策略调整 Chromium 在用户命名空间内所需的 `chroot` 规则。见 [策略生成器](linux/profile.py)。
@@ -46,15 +46,17 @@ make check
 
 ### 2. 准备镜像
 
-另需 Podman、curl、tar、file 和可用的 WSLg。先用 `mkdir -p linux/images/packages` 创建目录，自行从供应商取得可信的 ARM64 Debian 安装包，核实后分别放到 `linux/images/packages/qq.deb`、`wechat.deb` 和 `baidu.deb`。三者都在同一个 `packages` 目录下。
+另需 Podman、curl、tar、file 和可用的 WSLg。先用 `mkdir -p linux/images/packages` 创建目录，自行从供应商取得可信的 Debian 安装包（QQ、微信选 ARM64，百度网盘选 amd64），核实后分别放到 `linux/images/packages/qq.deb`、`wechat.deb` 和 `baidu.deb`。三者都在同一个 `packages` 目录下。
 
 ```sh
 make images
 ```
 
+仅百度镜像使用 Box64 v0.4.4 和 x86-64 图形库。入口显式调用转译器，不在 WSL 注册全局 binfmt。
+
 构建使用本地 `localhost/wslgui:*` 镜像标签，会更新同名标签。标题栏构建会下载固定版本的 xwayland-satellite，校验 SHA-256 后应用补丁。安装包版本、内核或 WSLg 版本变化可能需要调整脚本。
 
-### 3. 创建两个 Pod
+### 3. 创建三个 Pod
 
 在 Windows 用户的“下载”目录下创建 `WSL` 文件夹，然后在 Ubuntu 中运行以下命令。路径指向该文件夹，不能指向整个用户目录。示例假设使用默认的 Windows 下载路径。
 
@@ -64,7 +66,7 @@ bash linux/setup "$(wslpath -u "$win_home")/Downloads/WSL"
 ~/.local/bin/wsl-pod-app qq
 ```
 
-`linux/setup` 只用于首次配置。遇到同名 Pod 或原有配置时会停止。应用键为 `qq`、`wechat`、`baidu`、`quark` 和 `123pan`。可用 `podman ps -a` 和 `podman pod inspect tencent baidu` 检查状态。
+`linux/setup` 只用于首次配置。遇到同名 Pod 或原有配置时会停止。应用键为 `qq`、`wechat`、`baidu`、`quark` 和 `123pan`。可用 `podman ps -a` 和 `podman pod inspect tencent baidu netdisk` 检查状态。
 
 **可选设备**　只有首次配置前设置 `APPPODS_AUDIO=1` 才会为腾讯应用挂载 WSLg 音频套接字。摄像头还需要手动审核 [camera](camera/) 下的 systemd 模板、替换占位符并准备匹配内核的 v4l2loopback 模块及 Windows 桥接程序。确认两个虚拟节点正确后才可选择 `APPPODS_CAMERA=1`。安装脚本不会加载内核模块。
 

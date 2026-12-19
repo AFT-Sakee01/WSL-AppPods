@@ -28,6 +28,6 @@ case "$1" in
       done
       xdpyinfo >/dev/null
     fi
-    exec /opt/baidunetdisk/baidunetdisk --disable-gpu --in-process-gpu ;;
+    exec env BOX64_DYNAREC_STRONGMEM=3 BOX64_MAXCPU=4 BOX64_DYNAREC_BIGBLOCK=0 BOX64_LOG=0 BOX64_LD_PRELOAD=libresolv.so.2 /usr/local/bin/box64 /opt/baidunetdisk/baidunetdisk --disable-gpu --disable-software-rasterizer --disable-gpu-compositing --disable-dev-shm-usage --disable-features=Vulkan ;;
   *) exit 64 ;;
 esac
