@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -I
-"""Handle a single explicit Windows file paste, drop or geometry restore."""
+"""Handle a single explicit Windows file paste or drop."""
 import json
 import os
 from pathlib import Path
@@ -44,16 +44,6 @@ def run(req):
     geo = target.get_geometry()
     if target.get_attributes().map_state != X.IsViewable:
         return False
-    if op == "restore":
-        state = target.get_full_property(atom("_NET_WM_STATE"), X.AnyPropertyType)
-        if state and atom("_NET_WM_STATE_MAXIMIZED_HORZ") in state.value:
-            return False
-        width, height = (int(geo.width * req["x"]), int(geo.height * req["y"]))
-        if not (480 <= width <= geo.width and 320 <= height <= geo.height):
-            return False
-        target.configure(width=width, height=height)
-        d.sync()
-        return True
     if op not in ("paste", "drop"):
         return False
     data = uris(req["files"])

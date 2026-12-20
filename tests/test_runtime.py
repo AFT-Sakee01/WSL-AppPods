@@ -126,6 +126,19 @@ class RuntimeTests(unittest.TestCase):
         result = subprocess.run(["bash", ROOT / "linux/bin/wsl-pod-import", "other"], env=self.env)
         self.assertEqual(result.returncode, 64)
 
+    def test_chat_move_uses_wayland_seat(self):
+        # Moving just the RDP client window leaves input at its old position.
+        tray = (ROOT / "windows/Tray/ChatInput.cs").read_text()
+        self.assertNotIn("SetWindowPos(", tray)
+        self.assertNotIn("MoveWindow(", tray)
+        self.assertNotIn('op="restore"', tray)
+        patch = (ROOT / "display/chat.patch").read_text()
+        self.assertIn("t.toplevel._move(seat, serial);", patch)
+        self.assertIn("ChatPointer { x: surface_x, y: surface_y", patch)
+        self.assertIn("pos.x = surface_x;", patch)
+        self.assertIn("pos.y = surface_y;", patch)
+        self.assertIn("win.attrs.transient_for.is_none()", patch)
+
     def test_pinyin_profile_and_reopen(self):
         script = ROOT / "linux/images/pod-pinyin"
         command = """

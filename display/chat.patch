@@ -66,6 +66,73 @@
                          if let Some(decorations) = toplevel.decoration.satellite.as_mut() {
                              decorations.handle_fullscreen(toplevel.fullscreen);
                          }
+@@ -552,6 +576,9 @@
+     }
+ }
+
++// Local Wayland coordinates, before X11 scaling. Keep them on the pointer.
++struct ChatPointer { x: f64, y: f64, moving: bool }
++
+ struct PendingEnter(client::wl_pointer::Event);
+ enum CurrentSurface {
+     Xwayland(Entity),
+@@ -650,7 +677,7 @@
+                 };
+
+                 let server = state.world.get::<&WlPointer>(target).unwrap();
+-                cmd.insert(target, (*scale,));
++                cmd.insert(target, (*scale, ChatPointer { x: surface_x, y: surface_y, moving: false }));
+
+                 let surface_is_popup = matches!(role, SurfaceRole::Popup(_));
+                 let mut do_enter = || {
+@@ -735,6 +762,10 @@
+                         return;
+                     }
+                 }
++                if let Ok(mut pos) = state.world.get::<&mut ChatPointer>(target) {
++                    pos.x = surface_x;
++                    pos.y = surface_y;
++                }
+                 let (server, scale) = state
+                     .world
+                     .query_one_mut::<(&WlPointer, &SurfaceScaleFactor)>(target)
+@@ -776,6 +807,36 @@
+                     pub const LEFT: u32 = 0x110;
+                 }
+
++                // Use the button serial from the actual surface. Moving an RDP
++                // HWND directly would leave the compositor input transform behind.
++                if button == button_codes::LEFT {
++                    if let (CurrentSurface::Xwayland(entity), Ok(mut pos)) =
++                        (current_surface, state.world.get::<&mut ChatPointer>(target))
++                    {
++                        if button_state == WEnum::Value(client::wl_pointer::ButtonState::Released) {
++                            if std::mem::take(&mut pos.moving) { return; }
++                        } else if (2.0..26.0).contains(&pos.y) {
++                            if let (Ok(win), Ok(role), Ok(scale)) = (
++                                state.world.get::<&WindowData>(*entity),
++                                state.world.get::<&SurfaceRole>(*entity),
++                                state.world.get::<&SurfaceScaleFactor>(*entity),
++                            ) {
++                                if let SurfaceRole::Toplevel(Some(t)) = &*role {
++                                    let width = f64::from(win.attrs.dims.width) / scale.0;
++                                    let height = f64::from(win.attrs.dims.height) / scale.0;
++                                    if !t.fullscreen && !t.maximized && !win.attrs.override_redirect
++                                        && win.attrs.transient_for.is_none() && width >= 500.0
++                                        && height >= 320.0 && pos.x >= 45.0 && pos.x < width - 112.0
++                                    {
++                                        pos.moving = true;
++                                        t.toplevel._move(seat, serial);
++                                        return;
++                                    }
++                                }
++                            }
++                        }
++                    }
++                }
+                 if button_state == WEnum::Value(client::wl_pointer::ButtonState::Pressed)
+                     && button == button_codes::LEFT
+                 {
 --- a/src/server/mod.rs
 +++ b/src/server/mod.rs
 @@ -240,6 +240,8 @@

@@ -10,23 +10,17 @@ sealed class ChatInput : IDisposable {
     readonly Form owner;
     readonly Func<IntPtr,int> identify;
     readonly System.Windows.Forms.Timer timer=new(){Interval=32};
-    IntPtr registered, moving, last, maximized;
+    IntPtr registered;
     Point start;
-    Rectangle original, normal;
     bool down, fromExplorer, busy;
     DropZone zone;
-    long restoreAfter;
     [StructLayout(LayoutKind.Sequential)] struct Rect { public int l,t,r,b; }
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h,out Rect r);
-    [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr h);
     [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
-    [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
-    [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr h);
     [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point p);
     [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h,int flags);
-    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h,IntPtr after,int x,int y,int w,int ht,uint flags);
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h,StringBuilder b,int size);
     [DllImport("user32.dll")] static extern bool IsClipboardFormatAvailable(uint format);
     [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr h,int id,uint mods,uint key);
@@ -67,43 +61,17 @@ sealed class ChatInput : IDisposable {
         if(registered==0 && files && fg!=0 && identify(fg)>=0 &&
            RegisterHotKey(owner.Handle,PasteId,0x4002,0x56))registered=fg;
 
-        if(fg!=last){last=fg;normal=Rectangle.Empty;maximized=0;restoreAfter=0;}
-        if(fg!=0 && identify(fg)>=0 && !IsIconic(fg)){
-            var r=Bounds(fg);
-            if(IsZoomed(fg)){maximized=fg;restoreAfter=0;}
-            else if(maximized==fg && !normal.IsEmpty){
-                if(restoreAfter==0)restoreAfter=Environment.TickCount64+220;
-                if(Environment.TickCount64>=restoreAfter){
-                    maximized=0;restoreAfter=0;
-                    if(r.Width>normal.Width+8 && r.Height>normal.Height+8){
-                        _=Restore(fg,normal,r);
-                    }
-                }
-            }else if(!left && r.Width>300 && r.Height>200)normal=r;
-        }
         if(!left){
-            down=false;moving=0;fromExplorer=false;
+            down=false;fromExplorer=false;
             if(zone!=null && !zone.Dropping){zone.Dispose();zone=null;}
             return;
         }
         var hit=GetAncestor(WindowFromPoint(pos),2);
         if(!down){
             down=true;start=pos;fromExplorer=Explorer(hit)||Explorer(fg);
-            if(hit!=0 && identify(hit)>=0 && !IsIconic(hit) && !IsZoomed(hit)){
-                var r=Bounds(hit);
-                int x=pos.X-r.Left, y=pos.Y-r.Top;
-                double scale=Math.Max(1,GetDpiForWindow(hit)/96.0);
-                if(y>=2 && y<26*scale && x>=45*scale && x<r.Width-112*scale){
-                    original=r;moving=hit;fromExplorer=false;
-                }
-            }
         }
         int dx=pos.X-start.X,dy=pos.Y-start.Y;
         if(Math.Abs(dx)+Math.Abs(dy)<6)return;
-        if(moving!=0 && moving==fg && !IsZoomed(fg) && identify(fg)>=0){
-            SetWindowPos(moving,0,original.X+dx,original.Y+dy,0,0,0x15);
-            return;
-        }
         if(!fromExplorer||busy||hit==0)return;
         if(zone!=null && (hit==zone.Handle || zone.Dropping))return;
         zone?.Dispose();zone=null;
@@ -146,15 +114,6 @@ sealed class ChatInput : IDisposable {
         proc.StandardInput.Close();
         await proc.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10));
         return proc.ExitCode==0;
-    }
-    async Task Restore(IntPtr h,Rectangle saved,Rectangle actual){
-        try{
-            int app=identify(h);
-            if(app<0 || GetForegroundWindow()!=h)return;
-            if(await Invoke(app,new{op="restore",x=(double)saved.Width/actual.Width,y=(double)saved.Height/actual.Height})
-               && GetForegroundWindow()==h && !IsZoomed(h))
-                SetWindowPos(h,0,saved.X,saved.Y,saved.Width,saved.Height,0x14);
-        }catch(Exception e){Debug.WriteLine(e.GetType().Name);}
     }
     static void Notice(string text)=>MessageBox.Show(text,"文件导入",MessageBoxButtons.OK,MessageBoxIcon.Information);
     async void Submit(IntPtr h,string[] paths,Point? drop){
