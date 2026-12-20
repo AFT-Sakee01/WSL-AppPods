@@ -1,0 +1,229 @@
+# SPDX-License-Identifier: MPL-2.0
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -19,6 +19,9 @@
+
+     fn set_window_dims(&mut self, window: x::Window, dims: PendingSurfaceState) -> bool;
+     fn set_fullscreen(&mut self, window: x::Window, fullscreen: bool);
++    fn set_net_state(&mut self, window: x::Window, fullscreen: bool, _maximized: bool) {
++        self.set_fullscreen(window, fullscreen);
++    }
+     fn focus_window(&mut self, window: x::Window, output_name: Option<String>);
+     fn send_take_focus(&mut self, window: x::Window);
+     fn close_window(&mut self, window: x::Window);
+--- a/src/server/event.rs
++++ b/src/server/event.rs
+@@ -376,8 +376,8 @@
+         let data = state.inner.world.entity(target).unwrap();
+         match event {
+             xdg_toplevel::Event::Configure {
+-                width,
+-                height,
++                mut width,
++                mut height,
+                 states,
+             } => {
+                 debug!(
+@@ -388,13 +388,37 @@
+                 let mut role = data.get::<&mut SurfaceRole>().unwrap();
+                 if let SurfaceRole::Toplevel(Some(toplevel)) = &mut *role {
+                     let prev_fs = toplevel.fullscreen;
+-                    toplevel.fullscreen =
+-                        states.contains(&(u32::from(xdg_toplevel::State::Fullscreen) as u8));
+-                    if toplevel.fullscreen != prev_fs {
+-                        state.connection.set_fullscreen(
++                    let prev_max = toplevel.maximized;
++                    let has = |v: xdg_toplevel::State| {
++                        states.chunks_exact(4).any(|s| s == u32::from(v).to_ne_bytes())
++                    };
++                    toplevel.fullscreen = has(xdg_toplevel::State::Fullscreen);
++                    toplevel.maximized = has(xdg_toplevel::State::Maximized);
++                    // WSLg may leave the restore geometry up to the client.
++                    if !prev_max && toplevel.maximized && !prev_fs {
++                        let win = data.get::<&WindowData>().unwrap();
++                        let scale = data.get::<&SurfaceScaleFactor>().unwrap().0;
++                        let dims = &win.attrs.dims;
++                        if dims.width > 1 && dims.height > 1 && scale > 0.0 {
++                            toplevel.restore_size = Some((
++                                (f64::from(dims.width) / scale).round() as i32,
++                                (f64::from(dims.height) / scale).round() as i32,
++                            ));
++                        }
++                    } else if prev_max && !toplevel.maximized && !toplevel.fullscreen {
++                        if let Some((w, h)) = toplevel.restore_size.take() {
++                            width = w;
++                            height = h;
++                        }
++                    }
++                    if prev_fs != toplevel.fullscreen || prev_max != toplevel.maximized {
++                        state.connection.set_net_state(
+                             *data.get::<&x::Window>().unwrap(),
+                             toplevel.fullscreen,
++                            toplevel.maximized,
+                         );
++                    }
++                    if toplevel.fullscreen != prev_fs {
+                         if let Some(decorations) = toplevel.decoration.satellite.as_mut() {
+                             decorations.handle_fullscreen(toplevel.fullscreen);
+                         }
+--- a/src/server/mod.rs
++++ b/src/server/mod.rs
+@@ -240,6 +240,8 @@
+     toplevel: XdgToplevel,
+     xdg: XdgSurfaceData,
+     fullscreen: bool,
++    maximized: bool,
++    restore_size: Option<(i32, i32)>,
+     decoration: decoration::DecorationsData,
+ }
+
+@@ -1103,6 +1105,25 @@
+             win.attrs.dims = dims;
+         }
+
++        // A client can resize itself after WSLg restores a maximized
++        // window. Keep the Wayland viewport and pointer input in sync.
++        if win.mapped && !win.attrs.role.is_popup() {
++            if dims.width == 0 || dims.height == 0 {
++                return;
++            }
++            win.attrs.dims.width = dims.width;
++            win.attrs.dims.height = dims.height;
++            drop(win);
++            let id = data.entity();
++            if self.world.get::<&wayland_protocols::wp::viewporter::client::wp_viewport::WpViewport>(id).is_ok()
++                && self.world.get::<&SurfaceScaleFactor>(id).is_ok()
++                && self.world.get::<&client::wl_surface::WlSurface>(id).is_ok()
++            {
++                update_surface_viewport(&self.world, self.world.query_one(id).unwrap());
++            }
++            return;
++        }
++
+         debug!("Reconfiguring {:?} {:?}", event.window(), dims);
+
+         if !win.mapped {
+@@ -1193,6 +1214,20 @@
+         self.last_focused_toplevel.unwrap_or(x::WINDOW_NONE)
+     }
+
++    pub fn chat_window_request(&mut self, window: x::Window, action: Option<super::xstate::SetState>) {
++        use crate::xstate::SetState;
++        let Some(&id) = self.windows.get(&window) else { return; };
++        let Ok(role) = self.world.get::<&SurfaceRole>(id) else { return; };
++        let SurfaceRole::Toplevel(Some(t)) = &*role else { return; };
++        match action {
++            None => t.toplevel.set_minimized(),
++            Some(SetState::Add) => t.toplevel.set_maximized(),
++            Some(SetState::Remove) => t.toplevel.unset_maximized(),
++            Some(SetState::Toggle) if t.maximized => t.toplevel.unset_maximized(),
++            Some(SetState::Toggle) => t.toplevel.set_maximized(),
++        }
++    }
++
+     pub fn set_fullscreen(&mut self, window: x::Window, state: super::xstate::SetState) {
+         let Some(data) = self
+             .windows
+@@ -1532,8 +1567,8 @@
+             .world
+             .get::<&client::wl_surface::WlSurface>(entity)
+             .unwrap();
+-        let needs_satellite_decorations =
+-            wl_decoration.is_none() && window.attrs.decorations.is_none_or(|d| d.is_serverside());
++        // Both chat clients draw their own caption and window controls.
++        let needs_satellite_decorations = false;
+         let (sat_decoration, buf) = needs_satellite_decorations
+             .then(|| {
+                 DecorationsDataSatellite::try_new(
+@@ -1589,6 +1624,8 @@
+             },
+             toplevel,
+             fullscreen: false,
++            maximized: false,
++            restore_size: None,
+             decoration: DecorationsData {
+                 wl: wl_decoration,
+                 satellite: sat_decoration,
+--- a/src/xstate/mod.rs
++++ b/src/xstate/mod.rs
+@@ -293,6 +293,8 @@
+                 self.atoms.motif_wm_hints,
+                 self.atoms.net_wm_state,
+                 self.atoms.wm_fullscreen,
++                self.atoms.max_vert,
++                self.atoms.max_horz,
+                 self.atoms.moveresize,
+             ],
+         );
+@@ -538,6 +540,13 @@
+                 };
+                 server_state.set_window_serial(e.window(), [data[0], data[1]]);
+             }
++            x if x == self.atoms.change_state => {
++                if let x::ClientMessageData::Data32(data) = e.data() {
++                    if data[0] == WmState::Iconic as u32 {
++                        server_state.chat_window_request(e.window(), None);
++                    }
++                }
++            }
+             x if x == self.atoms.net_wm_state => {
+                 let x::ClientMessageData::Data32(data) = e.data() else {
+                     unreachable!();
+@@ -551,6 +560,10 @@
+
+                 trace!("_NET_WM_STATE ({action:?}) props: {prop1:?} {prop2:?}");
+
++                // Convert a paired horizontal/vertical toggle once.
++                if [prop1, prop2].iter().any(|p| *p == self.atoms.max_vert || *p == self.atoms.max_horz) {
++                    server_state.chat_window_request(e.window(), Some(action));
++                }
+                 for prop in [prop1, prop2] {
+                     match prop {
+                         x if x == self.atoms.wm_fullscreen => {
+@@ -904,6 +917,9 @@
+         net_wm_name => b"_NET_WM_NAME" only_if_exists = false,
+         wm_pid => b"_NET_WM_PID" only_if_exists = false,
+         net_wm_state => b"_NET_WM_STATE" only_if_exists = false,
++        change_state => b"WM_CHANGE_STATE" only_if_exists = false,
++        max_vert => b"_NET_WM_STATE_MAXIMIZED_VERT" only_if_exists = false,
++        max_horz => b"_NET_WM_STATE_MAXIMIZED_HORZ" only_if_exists = false,
+         wm_fullscreen => b"_NET_WM_STATE_FULLSCREEN" only_if_exists = false,
+         active_win => b"_NET_ACTIVE_WINDOW" only_if_exists = false,
+         client_list => b"_NET_CLIENT_LIST" only_if_exists = false,
+@@ -1359,11 +1375,18 @@
+     }
+
+     fn set_fullscreen(&mut self, window: x::Window, fullscreen: bool) {
+-        let data = if fullscreen {
+-            std::slice::from_ref(&self.atoms.wm_fullscreen)
+-        } else {
+-            &[]
+-        };
++        self.set_net_state(window, fullscreen, false);
++    }
++
++    fn set_net_state(&mut self, window: x::Window, fullscreen: bool, maximized: bool) {
++        let mut atoms = Vec::new();
++        if fullscreen {
++            atoms.push(self.atoms.wm_fullscreen);
++        }
++        if maximized {
++            atoms.extend([self.atoms.max_vert, self.atoms.max_horz]);
++        }
++        let data = atoms.as_slice();
+
+         if let Err(e) = self
+             .connection
+--- a/src/xstate/selection.rs
++++ b/src/xstate/selection.rs
+@@ -476,6 +476,10 @@
+             debug!("got targets: {targets_str:?}");
+         }
+
++        // Keep the short-lived file paste local to this private X server.
++        if targets.iter().any(|t| get_atom_name(connection, *t) == "_APPPODS_LOCAL_PASTE") {
++            return;
++        }
+         let selection = get_atom_name(connection, self.atom);
+         let mimes = targets
+             .iter()

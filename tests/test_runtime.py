@@ -83,7 +83,7 @@ class RuntimeTests(unittest.TestCase):
         self.assertNotIn("box64", entry.lower())
         self.assertNotIn("--no-sandbox", entry)
 
-    def test_baidu_and_chat_dialog_decorations(self):
+    def test_baidu_and_browser_dialog_decorations(self):
         compile_script = (ROOT / "display/compile").read_text()
         variant = compile_script[compile_script.index('if [ "$1" = frame ]; then'):compile_script.index("CARGO_PROFILE_DEV_DEBUG")]
         # Apply the same source transformation as the image build, offline.
@@ -109,6 +109,39 @@ class RuntimeTests(unittest.TestCase):
                 self.assertEqual("window.attrs.decorations" in patched, app == "baidu")
                 self.assertNotIn("toplevel.set_parent(", patched)
                 self.assertIn("drop(window);", patched)
+
+    def test_chat_integration(self):
+        build = (ROOT / "linux/build-images").read_text()
+        self.assertIn('BRIDGE=sat-chat', build)
+        self.assertIn('python3-xlib', (ROOT / "linux/images/Containerfile.chat-files").read_text())
+        patch = (ROOT / "display/chat.patch").read_text()
+        for marker in ("WM_CHANGE_STATE", "_NET_WM_STATE_MAXIMIZED_HORZ",
+                       "let needs_satellite_decorations = false;", "update_surface_viewport",
+                       "_APPPODS_LOCAL_PASTE"):
+            self.assertIn(marker, patch)
+        for app in ("qq", "wechat", "baidu-arm64"):
+            entry = (ROOT / ("linux/runtime/entry-" + app)).read_text()
+            self.assertLess(entry.index("xdpyinfo"), entry.index("source /usr/local/bin/pod-pinyin"))
+        self.assertIn("--disable-dev-shm-usage", (ROOT / "linux/runtime/entry-qq").read_text())
+        result = subprocess.run(["bash", ROOT / "linux/bin/wsl-pod-import", "other"], env=self.env)
+        self.assertEqual(result.returncode, 64)
+
+    def test_pinyin_profile_and_reopen(self):
+        script = ROOT / "linux/images/pod-pinyin"
+        command = """
+            fcitx5() { echo called >> "$HOME/starts"; }
+            dbus-send() { echo "boolean true"; }
+            source "$1" qq first
+            wait
+            test "$GTK_IM_MODULE:$QT_IM_MODULE:$XMODIFIERS" = "fcitx:fcitx:@im=fcitx"
+            grep -q DefaultIM=pinyin "$HOME/.config/fcitx5/profile"
+            echo preserved > "$HOME/.config/fcitx5/profile"
+            source "$1" qq reopen
+            wait
+            grep -q preserved "$HOME/.config/fcitx5/profile"
+        """
+        subprocess.run(["bash", "-ec", command, "test", script], env=self.env, check=True)
+        self.assertEqual((self.home / "starts").read_text(), "called\n")
 
     def test_opt_in(self):
         (self.base / "enable-audio").touch()
@@ -140,7 +173,7 @@ class RuntimeTests(unittest.TestCase):
                 continue
             if f.suffix == ".py":
                 ast.parse(f.read_text())
-            if f.parent.name in ("runtime","bin","display","camera","linux") and f.suffix == "":
+            if f.parent.name in ("runtime","bin","display","camera","linux","images") and f.suffix == "":
                 with f.open("rb") as stream:
                     if stream.read(2) == b"#!":
                         subprocess.run(["bash","-n",f],check=True)

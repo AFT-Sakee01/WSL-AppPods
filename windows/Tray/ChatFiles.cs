@@ -137,7 +137,13 @@ internal static class ChatFiles {
         try {
         var dir=Directory.CreateDirectory(Path.Combine(temp.FullName,"WSL","QQ","中文 子目录"));
         string file=Path.Combine(dir.FullName,"a, b.txt");
-        File.WriteAllText(file,"");
+        File.WriteAllText(file,"sample");
+        var staged=ChatInput.Stage(temp.FullName,0,new[]{file,file});
+        if(staged.Length!=2 || staged[0]==staged[1])return false;
+        foreach(var name in staged)
+            if(File.ReadAllText(Resolve(temp.FullName,"qq",name,out _))!="sample")return false;
+        try{ChatInput.Stage(temp.FullName,0,new[]{dir.FullName});return false;}catch(IOException){}
+
         if(Resolve(temp.FullName,"qq","中文 子目录/a, b.txt",out var folder)!=file || folder)return false;
         if(Resolve(temp.FullName,"qq","中文 子目录",out folder)!=dir.FullName || !folder)return false;
         foreach(var bad in new[]{"../other","./x","/x","C:/Windows","x:y","\\\\host","NUL","x.","x "})

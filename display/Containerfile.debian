@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MPL-2.0
 FROM docker.io/library/debian:trixie-slim
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates gcc libc6-dev rustc cargo libxcb1-dev libxcb-cursor-dev libwayland-dev pkg-config libxkbcommon-dev
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates patch gcc libc6-dev rustc cargo libxcb1-dev libxcb-cursor-dev libwayland-dev pkg-config libxkbcommon-dev
 WORKDIR /source
 ADD src.tar.gz .
 WORKDIR /source/xwayland-satellite-0.8.3

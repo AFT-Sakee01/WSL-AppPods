@@ -69,6 +69,16 @@ sealed class WindowIcons : IDisposable {
         if(title.Contains("123云盘")||title.Contains("123网盘")||title.Contains("yun.123pan.cn",StringComparison.OrdinalIgnoreCase))return 4;
         return -1;
     }
+    public int ChatWindow(IntPtr h){
+        if(disposed||h==0||running.Count==0)return -1;
+        GetWindowThreadProcessId(h,out uint pid);
+        if(!hooks.ContainsKey((int)pid))return -1;
+        var b=new StringBuilder(512);
+        GetWindowTextW(h,b,b.Capacity);
+        int app=Identify(b.ToString());
+        if(app is not (0 or 1))return -1;
+        return running.Contains(app)?app:-1;
+    }
     public WindowIcons(string root,string[] keys){
         this.root=root;this.keys=keys;events=Changed;
         timer.Tick+=(_,_)=>Tick();

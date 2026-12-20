@@ -14,6 +14,7 @@ sealed class Tray : Form {
     ContextMenuStrip menu;
     readonly WindowIcons taskbar=new(Root,Keys);
     Process watcher;
+    ChatInput input;
     bool closing;
 
     [StructLayout(LayoutKind.Sequential,CharSet=CharSet.Unicode)]
@@ -83,7 +84,7 @@ sealed class Tray : Form {
         if(parts[0] is "start" or "restart" or "unpause")Set(i,true);
         if(parts[0] is "died" or "stop" or "remove" or "exited")Set(i,false);
     }
-    static ProcessStartInfo Wsl(params string[] cmd){
+    internal static ProcessStartInfo Wsl(params string[] cmd){
         var p=new ProcessStartInfo(Path.Combine(Environment.SystemDirectory,"wsl.exe")){
             UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=Environment.SystemDirectory};
         foreach(string arg in new[]{"-d","Ubuntu-26.04","--cd","~","--"}.Concat(cmd))p.ArgumentList.Add(arg);
@@ -132,6 +133,7 @@ sealed class Tray : Form {
         menu.Show(Cursor.Position);
     }
     protected override void WndProc(ref Message m){
+        if(m.Msg==0x312 && input?.HotKey((int)m.WParam)==true)return;
         if(m.Msg==TaskbarCreated&&!closing){
             foreach(int i in icons.Keys)Add(i);
             taskbar.Refresh();
@@ -151,6 +153,7 @@ sealed class Tray : Form {
         closing=true;
         foreach(int i in icons.Keys.ToArray())Set(i,false);
         menu?.Dispose();
+        input?.Dispose();
         taskbar.Dispose();
         watcher?.Dispose();
         base.OnFormClosing(e);
@@ -173,6 +176,7 @@ sealed class Tray : Form {
             foreach(var k in Keys)tray.Line("died gui-"+k);
             return before==31 && Registered()==0 ? 0 : 64+before;
         }
+        tray.input=new ChatInput(tray,tray.taskbar.ChatWindow);
         tray.BeginInvoke(new Action(tray.Watch));
         Application.Run(tray);
         return 0;

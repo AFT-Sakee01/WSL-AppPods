@@ -1,3 +1,5 @@
 FROM localhost/wslgui:base
-RUN apt-get update && apt-get install --no-install-recommends -y chromium chromium-l10n
+RUN apt-get update && apt-get install --no-install-recommends -y chromium chromium-l10n xwayland x11-xserver-utils x11-utils
+COPY sat-frame /usr/local/bin/xwayland-satellite
+COPY pod-browser-x11 /usr/local/bin/
 USER desktop

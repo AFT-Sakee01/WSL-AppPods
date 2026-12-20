@@ -8,7 +8,7 @@ downloads=${1:?Expected an absolute path ending in /Downloads/WSL}
 [[ $UID == 1000 && $(uname -m) == aarch64 ]] || { echo "Requires ARM64 and UID 1000" >&2; exit 1; }
 [[ "$downloads" == /mnt/?/*/Downloads/WSL && "$downloads" != *:* && "$downloads" != *$'\n'* ]]
 [[ $(realpath -e -- "$downloads") == "$downloads" && -w "$downloads" ]]
-[[ ! -e $base && ! -e $HOME/.local/bin/wsl-pod-app && ! -e $HOME/.local/bin/wsl-pod-tray-events ]]
+[[ ! -e $base && ! -e $HOME/.local/bin/wsl-pod-import && ! -e $HOME/.local/bin/wsl-pod-app && ! -e $HOME/.local/bin/wsl-pod-tray-events ]]
 for name in tencent baidu netdisk; do
   if podman pod exists "$name"; then echo "Pod already exists: $name" >&2; exit 1;fi
 done

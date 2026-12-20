@@ -10,9 +10,9 @@ if [ -z "${2:-}" ]; then
   exec dbus-run-session -- bash /usr/local/bin/desk-entry "$1" reopen-first
 fi
 case "$1" in
-  qq) exec /opt/QQ/qq --ozone-platform=wayland --enable-wayland-ime --disable-gpu ;;
-  wechat) exec /opt/wechat/wechat ;;
-  quark) exec chromium --ozone-platform=wayland --enable-wayland-ime --disable-gpu --no-first-run --no-default-browser-check --disable-session-crashed-bubble --app=https://pan.quark.cn/list ;;
+  quark)
+    source /usr/local/bin/pod-browser-x11
+    exec chromium --ozone-platform=x11 --disable-gpu --no-first-run --no-default-browser-check --disable-session-crashed-bubble --app=https://pan.quark.cn/list ;;
   baidu-native|baidu)
     # Electron 11 需要 X11。专用服务只在当前容器内运行，禁止挂载宿主 X11。
     unset QT_QPA_PLATFORM
@@ -28,6 +28,8 @@ case "$1" in
       done
       xdpyinfo >/dev/null
     fi
+    source /usr/local/bin/pod-pinyin
+    export GTK_IM_MODULE=xim
     exec env BOX64_DYNAREC_STRONGMEM=3 BOX64_MAXCPU=2 BOX64_DYNAREC_BIGBLOCK=0 BOX64_DYNAREC_FORWARD=0 BOX64_DYNAREC_PURGE=1 BOX64_DYNAREC_PURGE_AGE=64 BOX64_DYNACACHE=0 MALLOC_ARENA_MAX=2 BOX64_LOG=0 BOX64_LD_PRELOAD=libresolv.so.2 /usr/local/bin/box64 /opt/baidunetdisk/baidunetdisk --disable-gpu --disable-software-rasterizer --disable-gpu-compositing --disable-dev-shm-usage --disable-features=Vulkan --renderer-process-limit=1 --js-flags="--jitless --max-old-space-size=128" --disable-extensions --disable-background-networking --disable-breakpad --disable-crash-reporter --disk-cache-size=16777216 ;;
   *) exit 64 ;;
 esac

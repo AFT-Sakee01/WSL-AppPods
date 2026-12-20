@@ -25,4 +25,5 @@ if [ "$2" = reopen-first ]; then
   xdpyinfo >/dev/null
   /usr/local/bin/baidu-close &
 fi
+source /usr/local/bin/pod-pinyin
 exec /opt/baidunetdisk/baidunetdisk --disable-gpu --in-process-gpu --disable-dev-shm-usage

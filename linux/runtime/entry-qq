@@ -24,5 +24,5 @@ if [ "$2" = first ]; then
   done
   xdpyinfo >/dev/null
 fi
-unset WAYLAND_DISPLAY
-exec /opt/QQ/qq --ozone-platform=x11 --disable-gpu
+source /usr/local/bin/pod-pinyin
+exec /opt/QQ/qq --ozone-platform=x11 --disable-gpu --disable-dev-shm-usage

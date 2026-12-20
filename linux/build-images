@@ -10,7 +10,7 @@ done
   bash prepare
   podman build --layers -f Containerfile.debian -t localhost/wslgui:title-deb .
   bash build
-  install -m755 sat-normal sat-frame sat-baidu ../linux/images/
+  install -m755 sat-normal sat-frame sat-baidu sat-chat ../linux/images/
 )
 cd linux/images
 podman build -f Containerfile.base -t localhost/wslgui:base .
@@ -28,7 +28,7 @@ podman build --pull=never -f Containerfile.baidu-base -t localhost/wslgui:baidu-
 podman build --pull=never -f Containerfile.baidu -t localhost/wslgui:baidu-hover .
 for app in qq wechat; do
   podman build --pull=never -f Containerfile.native --build-arg APP="$app" \
-    --build-arg BRIDGE=sat-frame -t "localhost/wslgui:$app-native" .
+    --build-arg BRIDGE=sat-chat -t "localhost/wslgui:$app-native" .
   podman build --pull=never -f Containerfile.media --build-arg APP="$app-native" \
     -t "localhost/wslgui:$app-hover" .
   podman build --pull=never -f Containerfile.chat-files --build-arg APP="$app" \

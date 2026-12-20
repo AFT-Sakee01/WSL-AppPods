@@ -1,0 +1,17 @@
+#!/bin/bash
+# Give the browser a private X11 input context just like the native clients.
+export DISPLAY=:9 GDK_BACKEND=x11 QT_QPA_PLATFORM=xcb
+case "$2" in
+  first|reopen-first)
+    mkdir -p /tmp/.X11-unix
+    xwayland-satellite :9 &
+    pid=$!
+    for i in {1..100}; do
+      if xdpyinfo >/dev/null 2>&1; then break; fi
+      kill -0 "$pid" || exit 2
+      sleep .1
+    done
+    xdpyinfo >/dev/null
+    ;;
+esac
+source /usr/local/bin/pod-pinyin

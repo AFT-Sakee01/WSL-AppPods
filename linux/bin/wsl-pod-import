@@ -1,0 +1,4 @@
+#!/bin/bash
+set -eu
+case "$1" in qq|wechat) ;; *) exit 64;; esac
+exec podman exec -i -e DISPLAY=:8 "gui-$1" python3 -I -c "$(cat "$HOME/.local/share/wsl-pods/chat-import.py")"

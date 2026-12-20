@@ -1,6 +1,6 @@
 #!/bin/bash
 set -eu
-for variant in normal frame baidu;do
+for variant in normal frame baidu chat;do
   podman run --rm --network none -v "$PWD:/work:ro" localhost/wslgui:title-deb sh /work/compile "$variant" >"sat-$variant" 2>"$variant.log" || { tail -25 "$variant.log";exit 1; }
   chmod 755 "sat-$variant"
   file "sat-$variant"

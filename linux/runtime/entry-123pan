@@ -10,4 +10,5 @@ if [ -z "${2:-}" ]; then
   test -e .config/user-dirs.dirs || echo 'XDG_DOWNLOAD_DIR="$HOME/Downloads"' > .config/user-dirs.dirs
   exec dbus-run-session -- bash /usr/local/bin/desk-entry 123pan first
 fi
-exec chromium --disable-quic --ozone-platform=wayland --enable-wayland-ime --disable-gpu --no-first-run --no-default-browser-check --disable-session-crashed-bubble --app=https://yun.123pan.cn/
+source /usr/local/bin/pod-browser-x11
+exec chromium --disable-quic --ozone-platform=x11 --disable-gpu --no-first-run --no-default-browser-check --disable-session-crashed-bubble --app=https://yun.123pan.cn/

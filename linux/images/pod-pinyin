@@ -1,0 +1,45 @@
+#!/bin/bash
+# Sourced within this app's D-Bus session, after its private X server is ready.
+unset WAYLAND_DISPLAY
+export XMODIFIERS=@im=fcitx GTK_IM_MODULE=fcitx QT_IM_MODULE=fcitx
+case "$2" in
+  first|reopen-first)
+    mkdir -p "$HOME/.config/fcitx5"
+    if [[ ! -e "$HOME/.config/fcitx5/profile" ]]; then
+      cat > "$HOME/.config/fcitx5/profile" <<'PROFILE'
+[Groups/0]
+Name=Default
+Default Layout=us
+DefaultIM=pinyin
+
+[Groups/0/Items/0]
+Name=keyboard-us
+Layout=
+
+[Groups/0/Items/1]
+Name=pinyin
+Layout=
+
+[GroupOrder]
+0=Default
+PROFILE
+    fi
+    if [[ ! -e "$HOME/.config/fcitx5/config" ]]; then
+      cat > "$HOME/.config/fcitx5/config" <<'CONFIG'
+[Behavior]
+ActiveByDefault=True
+ShowInputMethodInformation=False
+ShowInputMethodInformationWhenFocusIn=False
+CONFIG
+    fi
+    fcitx5 -D --disable=wayland,waylandim,clipboard,cloudpinyin,notificationitem,notifications &
+    im_pid=$!
+    for i in {1..50}; do
+      if dbus-send --session --print-reply --dest=org.freedesktop.DBus \
+          /org/freedesktop/DBus org.freedesktop.DBus.NameHasOwner string:org.fcitx.Fcitx5 \
+          2>/dev/null | grep -q 'boolean true'; then break; fi
+      kill -0 "$im_pid" 2>/dev/null || break
+      sleep .05
+    done
+    ;;
+esac
