@@ -83,27 +83,32 @@ class RuntimeTests(unittest.TestCase):
         self.assertNotIn("box64", entry.lower())
         self.assertNotIn("--no-sandbox", entry)
 
-    def test_baidu_dialog_decorations(self):
+    def test_baidu_and_chat_dialog_decorations(self):
         compile_script = (ROOT / "display/compile").read_text()
-        variant = compile_script.split('if [ "$1" = baidu ]; then', 1)[1].split("\nfi", 1)[0]
+        variant = compile_script[compile_script.index('if [ "$1" = frame ]; then'):compile_script.index("CARGO_PROFILE_DEV_DEBUG")]
         # Apply the same source transformation as the image build, offline.
         source = self.home / "src/server/mod.rs"
         source.parent.mkdir(parents=True)
-        source.write_text("""        let needs_satellite_decorations =
+        fixture = """        let needs_satellite_decorations =
             wl_decoration.is_none() && window.attrs.decorations.is_none_or(|d| d.is_serverside());
         if let Some(parent) = window.attrs.transient_for {
             toplevel.set_parent(Some(&parent_toplevel.toplevel));
         }
         drop(window);
-""")
-        subprocess.run(["sh", "-ec", variant], cwd=self.home, check=True)
-        patched = source.read_text()
-        self.assertIn("window.attrs.transient_for.is_none() &&", patched)
-        self.assertIn("!self.world.query::<&SurfaceRole>()", patched)
-        self.assertIn("t.decoration.satellite.is_some()", patched)
-        self.assertIn("wl_decoration.is_none() && window.attrs.decorations", patched)
-        self.assertNotIn("toplevel.set_parent(", patched)
-        self.assertIn("drop(window);", patched)
+"""
+        for app in ("baidu", "frame"):
+            with self.subTest(variant=app):
+                source.write_text(fixture)
+                subprocess.run(["sh", "-ec", variant, "compile", app], cwd=self.home,
+                               check=True, capture_output=True)
+                patched = source.read_text()
+                self.assertIn("window.attrs.transient_for.is_none() &&", patched)
+                self.assertIn("!self.world.query::<&SurfaceRole>()", patched)
+                self.assertIn("t.decoration.satellite.is_some()", patched)
+                self.assertIn("wl_decoration.is_none()", patched)
+                self.assertEqual("window.attrs.decorations" in patched, app == "baidu")
+                self.assertNotIn("toplevel.set_parent(", patched)
+                self.assertIn("drop(window);", patched)
 
     def test_opt_in(self):
         (self.base / "enable-audio").touch()

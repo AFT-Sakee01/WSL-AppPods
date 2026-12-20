@@ -69,12 +69,14 @@ sealed class Tray : Form {
         }
     }
     void Line(string line){
-        if(line.StartsWith("qq-reveal ",StringComparison.Ordinal)){
-            if(icons.ContainsKey(0)) QqFiles.Reveal(line[10..]);
+        var parts=line.Split(' ',2);
+        if(parts.Length!=2)return;
+        int chat=parts[0] switch { "qq-reveal"=>0, "wechat-reveal"=>1, _=>-1 };
+        if(chat>=0){
+            if(icons.ContainsKey(chat)) ChatFiles.Reveal(Keys[chat],parts[1]);
             return;
         }
-        var parts=line.Split(' ',2);
-        if(parts.Length!=2||!parts[1].StartsWith("gui-",StringComparison.Ordinal))return;
+        if(!parts[1].StartsWith("gui-",StringComparison.Ordinal))return;
         int i=Array.IndexOf(Keys,parts[1][4..]);
         if(i<0)return;
         // Exec sessions (file checks etc.) end independently of the main container.
@@ -156,7 +158,7 @@ sealed class Tray : Form {
     protected override void SetVisibleCore(bool value)=>base.SetVisibleCore(false);
     [STAThread] static int Main(string[] args){
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
-        if(args.Contains("--test-qq-files"))return QqFiles.Test()?0:61;
+        if(args.Contains("--test-qq-files"))return ChatFiles.Test()?0:61;
         if(args.Contains("--status"))return Registered();
         using var gate=new Mutex(true,@"Local\WSL-AppPods-Tray-9235",out bool owner);
         if(!owner)return 0;

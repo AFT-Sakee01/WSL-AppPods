@@ -31,5 +31,6 @@ for app in qq wechat; do
     --build-arg BRIDGE=sat-frame -t "localhost/wslgui:$app-native" .
   podman build --pull=never -f Containerfile.media --build-arg APP="$app-native" \
     -t "localhost/wslgui:$app-hover" .
+  podman build --pull=never -f Containerfile.chat-files --build-arg APP="$app" \
+    -t "localhost/wslgui:$app-files" .
 done
-podman build --pull=never -f Containerfile.qq-files -t localhost/wslgui:qq-files .

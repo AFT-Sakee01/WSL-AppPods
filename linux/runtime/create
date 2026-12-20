@@ -15,7 +15,7 @@ for app in "$@"; do
       if [ "$app" = qq ]; then
         video=/dev/video0; img=qq-files; entry=entry-qq
       else
-        video=/dev/video1; img=wechat-hover; entry=entry-wechat
+        video=/dev/video1; img=wechat-files; entry=entry-wechat
       fi
       # Camera and audio are separate opt-ins. Verify the assigned loopback
       # labels before allowing access, never forward an arbitrary physical device.

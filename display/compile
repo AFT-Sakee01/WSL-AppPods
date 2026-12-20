@@ -13,9 +13,9 @@ if [ "$1" = frame ]; then
   sed -i 's/wl_decoration.is_none() .*window.attrs.decorations.is_none_or(.*);/wl_decoration.is_none();/' src/server/mod.rs
   grep -A1 'let needs_satellite_decorations' src/server/mod.rs >&2
 fi
-if [ "$1" = baidu ]; then
-  # Only one title-bar subsurface per Baidu display. Electron also opens
-  # Settings as a second toplevel without a WM_TRANSIENT_FOR property.
+if [ "$1" = baidu ] || [ "$1" = frame ]; then
+  # Only one title-bar subsurface per private display. QQ Save As and
+  # Baidu Settings may open as separate toplevels without WM_TRANSIENT_FOR.
   sed -i '/let needs_satellite_decorations =/a\
             window.attrs.transient_for.is_none() \&\&\
             !self.world.query::<\&SurfaceRole>().iter().any(|(_, role)|\

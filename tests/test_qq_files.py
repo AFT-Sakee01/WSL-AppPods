@@ -25,7 +25,7 @@ class QQFilesTests(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.home = Path(temp.name)
-        self.open = load("qq_open", "linux/images/qq-open.py")
+        self.open = load("qq_open", "linux/images/chat-open.py")
         self.root = self.home / "Downloads"
         self.root.mkdir()
         self.open.ROOT = self.root
@@ -49,8 +49,8 @@ class QQFilesTests(unittest.TestCase):
 
     def test_tray_messages(self):
         code = ("import runpy,sys,pathlib; runpy.run_path(sys.argv[1])['serve']"
-                "(pathlib.Path(sys.argv[2]), int(sys.argv[3]))")
-        proc = subprocess.Popen([sys.executable, "-I", "-c", code, ROOT / "linux/runtime/qq-files.py",
+                "(pathlib.Path(sys.argv[2]), int(sys.argv[3]), 'qq')")
+        proc = subprocess.Popen([sys.executable, "-I", "-c", code, ROOT / "linux/runtime/chat-files.py",
                                  self.home, str(os.getpid())], stdout=subprocess.PIPE)
         try:
             for _ in range(100):

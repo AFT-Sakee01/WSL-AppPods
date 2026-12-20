@@ -1,13 +1,47 @@
 #!/usr/bin/python3 -I
-"""QQ-only file handoff. No URL forwarding or commands over the socket."""
+"""Per-application file handoff. No URL forwarding or commands over the socket."""
 from pathlib import Path
 import os
+import filecmp
+import shutil
 import socket
 import sys
 from urllib.parse import urlsplit, unquote
 
 ROOT = Path("/home/desktop/Downloads")
-SOCKET = "/home/desktop/.wsl-qq-reveal.sock"
+APP = os.environ.get("WSL_CHAT_APP", "qq")
+if APP not in ("qq", "wechat"):
+    raise ValueError("Unknown application")
+SOCKET = f"/home/desktop/.wsl-{APP}-reveal.sock"
+
+
+def export_attachment(path):
+    # Only the individual attachment requested by WeChat, never a profile or a folder.
+    parts = path.relative_to("/home/desktop/xwechat_files").parts
+    if len(parts) < 4 or parts[1:3] != ("msg", "file") or not path.is_file():
+        raise ValueError()
+    if any(c in path.name for c in '<>:"/\\|?*') or path.name.endswith((" ", ".")):
+        raise ValueError()
+    dest = ROOT / "微信附件"
+    dest.mkdir(mode=0o700, exist_ok=True)
+    if dest.resolve(strict=True) != dest:
+        raise ValueError()
+    for n in range(100):
+        target = dest / (path.name if n == 0 else f"{path.stem} ({n}){path.suffix}")
+        try:
+            out = target.open("xb")
+        except FileExistsError:
+            if not target.is_symlink() and target.is_file() and filecmp.cmp(path, target, shallow=False):
+                return target
+            continue
+        try:
+            with out, path.open("rb") as source:
+                shutil.copyfileobj(source, out, length=1024*1024)
+        except OSError:
+            target.unlink(missing_ok=True)
+            raise
+        return target
+    raise FileExistsError()
 
 
 def relative_path(value):
@@ -19,9 +53,11 @@ def relative_path(value):
     path = Path(value)
     if not path.is_absolute():
         path = Path.cwd() / path
-    rel = path.relative_to(ROOT)
-    if ".." in rel.parts or path.resolve(strict=True) != path:
+    if ".." in path.parts or path.resolve(strict=True) != path:
         raise ValueError()
+    if APP == "wechat" and not path.is_relative_to(ROOT):
+        path = export_attachment(path)
+    rel = path.relative_to(ROOT)
     if not (path.is_dir() or path.is_file()):
         raise ValueError()
     return str(rel)
@@ -52,7 +88,7 @@ def serve():
         @dbus.service.method(api, in_signature="ass", out_signature="")
         def ShowItems(self, uris, startup):
             if not uris or not reveal(str(uris[0])):
-                raise dbus.exceptions.DBusException("Outside QQ downloads", name="org.freedesktop.DBus.Error.InvalidArgs")
+                raise dbus.exceptions.DBusException("Outside application downloads", name="org.freedesktop.DBus.Error.InvalidArgs")
 
         @dbus.service.method(api, in_signature="ass", out_signature="")
         def ShowFolders(self, uris, startup):
@@ -64,7 +100,7 @@ def serve():
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] == ["--qq-file-manager"]:
+    if sys.argv[1:] == [f"--{APP}-file-manager"]:
         serve()
     else:
         args = sys.argv[1:]
@@ -72,4 +108,4 @@ if __name__ == "__main__":
             args = args[1:]
         if len(args) == 1 and (args[0].startswith("/") or args[0].lower().startswith("file:") or ":" not in args[0]):
             sys.exit(0 if reveal(args[0]) else 1)
-        os.execv("/usr/lib/qq-xdg-open.orig", ["xdg-open", *sys.argv[1:]])
+        os.execv("/usr/lib/chat-xdg-open.orig", ["xdg-open", *sys.argv[1:]])

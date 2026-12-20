@@ -3,8 +3,8 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
 
-// A QQ request contains only a relative path. Do not dispatch the file via ShellExecute.
-internal static class QqFiles {
+// A chat request contains only a relative path. Do not dispatch the file via ShellExecute.
+internal static class ChatFiles {
     static readonly UTF8Encoding StrictUtf8 = new(false,true);
     static readonly Regex Device = new(@"^(?:CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(?:COM|LPT)[0-9¹²³]) *(?:\.|$)",
         RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
@@ -21,11 +21,13 @@ internal static class QqFiles {
         return (attr & (FileAttributes.ReparsePoint|FileAttributes.Device))==0;
     }
 
-    internal static string Resolve(string downloads,string relative,out bool folder) {
+    internal static string Resolve(string downloads,string app,string relative,out bool folder) {
         folder=false;
+        var leaf=app switch { "qq"=>"QQ", "wechat"=>"微信", _=>null };
+        if(leaf==null)return null;
         if(string.IsNullOrEmpty(relative) || relative.Length>3000 || relative.Contains('\\')) return null;
         var path=downloads;
-        foreach(var name in new[]{"WSL","QQ"}) {
+        foreach(var name in new[]{"WSL",leaf}) {
             path=Path.Combine(path,name);
             if(!IsLocal(path,out folder)||!folder)return null;
         }
@@ -107,11 +109,11 @@ internal static class QqFiles {
         finally{Release((object)windows);Release((object)shell);}
     }
 
-    internal static void Reveal(string encoded) {
+    internal static void Reveal(string app,string encoded) {
         if(encoded.Length is 0 or >4000)return;
         try {
             var relative=StrictUtf8.GetString(Convert.FromBase64String(encoded));
-            var path=Resolve(Downloads,relative,out bool folder);
+            var path=Resolve(Downloads,app,relative,out bool folder);
             if(path==null)return;
             var origin=GetForegroundWindow();
             int serial=++request;
@@ -136,10 +138,10 @@ internal static class QqFiles {
         var dir=Directory.CreateDirectory(Path.Combine(temp.FullName,"WSL","QQ","中文 子目录"));
         string file=Path.Combine(dir.FullName,"a, b.txt");
         File.WriteAllText(file,"");
-        if(Resolve(temp.FullName,"中文 子目录/a, b.txt",out var folder)!=file || folder)return false;
-        if(Resolve(temp.FullName,"中文 子目录",out folder)!=dir.FullName || !folder)return false;
+        if(Resolve(temp.FullName,"qq","中文 子目录/a, b.txt",out var folder)!=file || folder)return false;
+        if(Resolve(temp.FullName,"qq","中文 子目录",out folder)!=dir.FullName || !folder)return false;
         foreach(var bad in new[]{"../other","./x","/x","C:/Windows","x:y","\\\\host","NUL","x.","x "})
-            if(Resolve(temp.FullName,bad,out _)!=null)return false;
+            if(Resolve(temp.FullName,"qq",bad,out _)!=null)return false;
         return true;
         } finally { temp.Delete(true); }
     }

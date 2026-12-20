@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -I
-"""Forward bounded QQ reveal requests while the tray event stream is alive."""
+"""Forward bounded chat reveal requests while the tray event stream is alive."""
 import base64
 import os
 from pathlib import Path
@@ -10,13 +10,16 @@ import sys
 import time
 
 
-def serve(folder, parent):
+def serve(folder, parent, app):
+    if app not in ("qq", "wechat"):
+        raise ValueError("Unknown application")
+    prefix = (app + "-reveal ").encode("ascii")
     os.umask(0o077)
     lifetime = os.pidfd_open(parent)
     if folder.resolve(strict=True) != folder:
         return
     os.chdir(folder)
-    name = ".wsl-qq-reveal.sock"
+    name = f".wsl-{app}-reveal.sock"
     try:
         if not stat.S_ISSOCK(os.lstat(name).st_mode):
             return
@@ -38,11 +41,12 @@ def serve(folder, parent):
                     continue
                 after = now + 0.45
                 # One atomic line, shared with podman events. Never forward raw paths.
-                os.write(1, b"qq-reveal " + base64.b64encode(data) + b"\n")
+                os.write(1, prefix + base64.b64encode(data) + b"\n")
         finally:
             if os.path.samestat(identity, os.lstat(name)):
                 os.unlink(name)
 
 
 if __name__ == "__main__":
-    serve(Path.home()/".local/share/wsl-pods/profiles/qq", int(sys.argv[1]))
+    app = sys.argv[2]
+    serve(Path.home()/".local/share/wsl-pods/profiles"/app, int(sys.argv[1]), app)

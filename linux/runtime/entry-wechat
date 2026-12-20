@@ -13,6 +13,7 @@ fi
 # Keep WeChat's X11 and window controls private. Only the bridge connects to WSLg.
 export DISPLAY=:8 GDK_BACKEND=x11 QT_QPA_PLATFORM=xcb
 if [ "$2" = first ]; then
+  /usr/bin/xdg-open --wechat-file-manager &
   mkdir -p /tmp/.X11-unix
   xwayland-satellite :8 &
   pid=$!
