@@ -9,4 +9,5 @@ names=$(podman ps --filter status=running --format '{{.Names}}')
 for name in $names;do
   case "$name" in gui-qq|gui-wechat|gui-baidu|gui-quark|gui-123pan) echo "start $name";; esac
 done
+python3 -I "$HOME/.local/share/wsl-pods/qq-files.py" "$$" &
 exec podman events --since "$stamp" --filter type=container --format '{{.Status}} {{.Name}}'

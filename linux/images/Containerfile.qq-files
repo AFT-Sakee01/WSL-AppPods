@@ -1,0 +1,7 @@
+FROM localhost/wslgui:qq-hover
+USER root
+RUN apt-get -o Acquire::Retries=2 update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends python3-dbus python3-gi gir1.2-glib-2.0 && rm -rf /var/lib/apt/lists/*
+RUN mv /usr/bin/xdg-open /usr/lib/qq-xdg-open.orig
+COPY qq-open.py /usr/bin/xdg-open
+RUN chmod 755 /usr/bin/xdg-open
+USER desktop

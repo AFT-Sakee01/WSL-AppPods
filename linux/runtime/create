@@ -13,7 +13,7 @@ for app in "$@"; do
       pod=tencent
       # Each private display supplies its own independently repainted caption controls.
       if [ "$app" = qq ]; then
-        video=/dev/video0; img=qq-hover; entry=entry-qq
+        video=/dev/video0; img=qq-files; entry=entry-qq
       else
         video=/dev/video1; img=wechat-hover; entry=entry-wechat
       fi

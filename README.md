@@ -70,6 +70,10 @@ bash linux/setup "$(wslpath -u "$win_home")/Downloads/WSL"
 
 `linux/setup` 只用于首次配置。遇到同名 Pod 或原有配置时会停止。应用键为 `qq`、`wechat`、`baidu`、`baidu-web`、`baidu-native`、`quark` 和 `123pan`。可用 `podman ps -a` 和 `podman pod inspect tencent baidu netdisk` 检查状态。
 
+**QQ 文件定位**　使用 Windows 启动器打开 QQ 后，在聊天里双击已保存到 `/home/desktop/Downloads` 的文件，Windows 资源管理器会打开 `下载/WSL/QQ` 内对应的目录并选中文件。文件夹请求会进入该目录。资源管理器会尝试切到前台。若要阅读或运行文件，请在资源管理器内自行打开。
+
+此操作依赖 Windows 托盘程序。QQ 容器内的 `xdg-open` 和 `org.freedesktop.FileManager1` 使用 QQ 配置目录中的 Unix 套接字传递相对路径。托盘只接受本机用户 `Downloads/WSL/QQ` 下现有的文件和目录，拒绝越界路径及重解析点。容器可主动请求显示该目录内的项目，托盘限制了请求频率。文件未下载、已移动或者仅存在于 QQ 私有缓存时，无法在 Windows 里定位。
+
 **百度网盘**　Windows 启动器参数 `baidu` 对应 ARM64 客户端。ARM64 版以独立窗口显示，使用专用的 `sat-baidu`。主窗口保留标题栏，QQ 登录页和设置页不再创建额外的标题栏表面。设置页右上角的「×」只关闭当前设置窗口。该按钮由容器内的 `baidu-close` 提供，匹配应用类名和中文标题「设置」。若客户端更改标题或切换语言，按钮可能不显示。Chromium 使用容器内的临时目录存放共享数据，内存仍受 Pod 限制。
 
 另可通过 Ubuntu 的 `~/.local/bin/wsl-pod-app baidu-web` 打开网页版，或用 `~/.local/bin/wsl-pod-app baidu-native` 打开保留的 x86-64 转译客户端。三个版本的配置与登录信息分开。下载时选择 `/home/desktop/Downloads`，该目录映射到 Windows 的 `下载/WSL/百度网盘`。其他 Linux 路径不会映射到 Windows 下载目录。切换前请先退出正在运行的版本。网页版可能要求客户端接管下载，转译版在 2 GiB 上限下可能因内存不足退出。

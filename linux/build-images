@@ -32,3 +32,4 @@ for app in qq wechat; do
   podman build --pull=never -f Containerfile.media --build-arg APP="$app-native" \
     -t "localhost/wslgui:$app-hover" .
 done
+podman build --pull=never -f Containerfile.qq-files -t localhost/wslgui:qq-files .

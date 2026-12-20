@@ -1,0 +1,48 @@
+#!/usr/bin/python3 -I
+"""Forward bounded QQ reveal requests while the tray event stream is alive."""
+import base64
+import os
+from pathlib import Path
+import select
+import socket
+import stat
+import sys
+import time
+
+
+def serve(folder, parent):
+    os.umask(0o077)
+    lifetime = os.pidfd_open(parent)
+    if folder.resolve(strict=True) != folder:
+        return
+    os.chdir(folder)
+    name = ".wsl-qq-reveal.sock"
+    try:
+        if not stat.S_ISSOCK(os.lstat(name).st_mode):
+            return
+        os.unlink(name)
+    except FileNotFoundError:
+        pass
+    with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as listener:
+        listener.bind(name)
+        identity = os.lstat(name)
+        try:
+            after = 0
+            while True:
+                ready = select.select([lifetime, listener], [], [])[0]
+                if lifetime in ready:
+                    break
+                data = listener.recv(3001)
+                now = time.monotonic()
+                if not data or len(data) > 3000 or now < after:
+                    continue
+                after = now + 0.45
+                # One atomic line, shared with podman events. Never forward raw paths.
+                os.write(1, b"qq-reveal " + base64.b64encode(data) + b"\n")
+        finally:
+            if os.path.samestat(identity, os.lstat(name)):
+                os.unlink(name)
+
+
+if __name__ == "__main__":
+    serve(Path.home()/".local/share/wsl-pods/profiles/qq", int(sys.argv[1]))
