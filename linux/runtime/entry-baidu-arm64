@@ -23,5 +23,6 @@ if [ "$2" = reopen-first ]; then
     sleep .1
   done
   xdpyinfo >/dev/null
+  /usr/local/bin/baidu-close &
 fi
-exec /opt/baidunetdisk/baidunetdisk --disable-gpu --in-process-gpu
+exec /opt/baidunetdisk/baidunetdisk --disable-gpu --in-process-gpu --disable-dev-shm-usage

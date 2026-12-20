@@ -73,10 +73,37 @@ class RuntimeTests(unittest.TestCase):
         self.assertNotIn("openbox", entry)
         self.assertNotIn("-geometry", entry)
         build = (ROOT / "linux/build-images").read_text()
-        self.assertIn("BRIDGE=sat-baidu -t localhost/wslgui:baidu-single", build)
+        self.assertIn("BRIDGE=sat-baidu -t localhost/wslgui:baidu-arm-native", build)
+        self.assertIn("Containerfile.baidu-dialog -t localhost/wslgui:baidu-single", build)
+        self.assertEqual(entry.count("/usr/local/bin/baidu-close &"), 1)
+        self.assertIn("/usr/local/bin/baidu-close &", entry.split("reopen-first ]; then", 1)[1].split("\nfi", 1)[0])
         self.assertIn("exec /opt/baidunetdisk/baidunetdisk ", entry)
+        self.assertIn("--in-process-gpu", entry)
+        self.assertIn("--disable-dev-shm-usage", entry)
         self.assertNotIn("box64", entry.lower())
         self.assertNotIn("--no-sandbox", entry)
+
+    def test_baidu_dialog_decorations(self):
+        compile_script = (ROOT / "display/compile").read_text()
+        variant = compile_script.split('if [ "$1" = baidu ]; then', 1)[1].split("\nfi", 1)[0]
+        # Apply the same source transformation as the image build, offline.
+        source = self.home / "src/server/mod.rs"
+        source.parent.mkdir(parents=True)
+        source.write_text("""        let needs_satellite_decorations =
+            wl_decoration.is_none() && window.attrs.decorations.is_none_or(|d| d.is_serverside());
+        if let Some(parent) = window.attrs.transient_for {
+            toplevel.set_parent(Some(&parent_toplevel.toplevel));
+        }
+        drop(window);
+""")
+        subprocess.run(["sh", "-ec", variant], cwd=self.home, check=True)
+        patched = source.read_text()
+        self.assertIn("window.attrs.transient_for.is_none() &&", patched)
+        self.assertIn("!self.world.query::<&SurfaceRole>()", patched)
+        self.assertIn("t.decoration.satellite.is_some()", patched)
+        self.assertIn("wl_decoration.is_none() && window.attrs.decorations", patched)
+        self.assertNotIn("toplevel.set_parent(", patched)
+        self.assertIn("drop(window);", patched)
 
     def test_opt_in(self):
         (self.base / "enable-audio").touch()

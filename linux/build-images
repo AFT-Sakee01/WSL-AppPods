@@ -18,7 +18,8 @@ podman build --pull=never -f Containerfile.web -t localhost/wslgui:quark .
 podman tag localhost/wslgui:quark localhost/wslgui:123pan
 podman tag localhost/wslgui:quark localhost/wslgui:baidu-web
 podman build --pull=never -f Containerfile.native --build-arg APP=baidu-arm64 \
-  --build-arg BRIDGE=sat-baidu -t localhost/wslgui:baidu-single .
+  --build-arg BRIDGE=sat-baidu -t localhost/wslgui:baidu-arm-native .
+podman build --pull=never --network=none -f Containerfile.baidu-dialog -t localhost/wslgui:baidu-single .
 curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 \
   https://codeload.github.com/ptitSeb/box64/tar.gz/refs/tags/v0.4.4 -o box.tar.gz
 echo '99c6de4f509e46ab1de15df740d0e0ea338a7790efa3f67510dfbb975cc24029  box.tar.gz' | sha256sum -c -

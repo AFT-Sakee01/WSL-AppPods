@@ -70,7 +70,9 @@ bash linux/setup "$(wslpath -u "$win_home")/Downloads/WSL"
 
 `linux/setup` 只用于首次配置。遇到同名 Pod 或原有配置时会停止。应用键为 `qq`、`wechat`、`baidu`、`baidu-web`、`baidu-native`、`quark` 和 `123pan`。可用 `podman ps -a` 和 `podman pod inspect tencent baidu netdisk` 检查状态。
 
-**百度网盘**　Windows 启动器参数 `baidu` 对应 ARM64 客户端。ARM64 版以独立窗口显示，使用专用的 `sat-baidu`。它保留 X11 内的对话框归属关系，在 WSLg 端将登录对话框显示为独立窗口，以避开多层父子窗口导致的崩溃。另可通过 Ubuntu 的 `~/.local/bin/wsl-pod-app baidu-web` 打开网页版，或用 `~/.local/bin/wsl-pod-app baidu-native` 打开保留的 x86-64 转译客户端。三个版本的配置与登录信息分开。下载时选择 `/home/desktop/Downloads`，该目录映射到 Windows 的 `下载/WSL/百度网盘`。其他 Linux 路径不会映射到 Windows 下载目录。切换前请先退出正在运行的版本。网页版可能要求客户端接管下载，转译版在 2 GiB 上限下可能因内存不足退出。
+**百度网盘**　Windows 启动器参数 `baidu` 对应 ARM64 客户端。ARM64 版以独立窗口显示，使用专用的 `sat-baidu`。主窗口保留标题栏，QQ 登录页和设置页不再创建额外的标题栏表面。设置页右上角的「×」只关闭当前设置窗口。该按钮由容器内的 `baidu-close` 提供，匹配应用类名和中文标题「设置」。若客户端更改标题或切换语言，按钮可能不显示。Chromium 使用容器内的临时目录存放共享数据，内存仍受 Pod 限制。
+
+另可通过 Ubuntu 的 `~/.local/bin/wsl-pod-app baidu-web` 打开网页版，或用 `~/.local/bin/wsl-pod-app baidu-native` 打开保留的 x86-64 转译客户端。三个版本的配置与登录信息分开。下载时选择 `/home/desktop/Downloads`，该目录映射到 Windows 的 `下载/WSL/百度网盘`。其他 Linux 路径不会映射到 Windows 下载目录。切换前请先退出正在运行的版本。网页版可能要求客户端接管下载，转译版在 2 GiB 上限下可能因内存不足退出。
 
 **可选设备**　只有首次配置前设置 `APPPODS_AUDIO=1` 才会为腾讯应用挂载 WSLg 音频套接字。摄像头还需要手动审核 [camera](camera/) 下的 systemd 模板、替换占位符并准备匹配内核的 v4l2loopback 模块及 Windows 桥接程序。确认两个虚拟节点正确后才可选择 `APPPODS_CAMERA=1`。安装脚本不会加载内核模块。
 

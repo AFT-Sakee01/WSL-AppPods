@@ -1,0 +1,6 @@
+FROM localhost/wslgui:title-deb AS compiler
+COPY baidu-close.c /tmp/baidu-close.c
+RUN gcc -std=c11 -Wall -Wextra -Werror -Os /tmp/baidu-close.c -lxcb -o /tmp/baidu-close
+FROM localhost/wslgui:baidu-arm-native
+COPY --from=compiler /tmp/baidu-close /usr/local/bin/baidu-close
+USER desktop
